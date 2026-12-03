@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manager App — Mahi and Devansh co.</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="icon.png?v=3">
+    <link rel="apple-touch-icon" href="icon.png?v=3">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f1f5f9; font-family: sans-serif; padding-bottom: 85px; }
+        .view-sec, .modal { display: none; }
+        .view-sec.active { display: block; }
+        .modal.active { display: flex; }
+        #toast { pointer-events: none; transition: opacity 0.3s ease; }
+    </style>
+</head>
+<body>
+
+    <!-- LOGIN SCREEN (MANAGER + WORKER ENTRY ONLY — ZERO SALARY ACCESS) -->
+    <div id="login_screen" class="fixed inset-0 bg-indigo-950 z-[999] flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 text-center border border-indigo-200 my-auto">
+            <img src="logo.png?v=3" onerror="this.style.display='none'" class="w-36 h-auto mx-auto mb-3 object-contain" alt="Logo">
+            <h1 class="text-xl font-black text-indigo-950">Mahi and Devansh co.</h1>
+            <p class="text-xs font-bold text-amber-600 mb-4">Floor Manager Mini App</p>
+
+            <form onsubmit="handleManagerLogin(event)" class="space-y-3">
+                <input type="password" id="mgr_pass_inp" placeholder="Manager Password..." required autofocus class="w-full border-2 border-amber-300 focus:border-amber-600 p-3 rounded-xl text-center text-lg font-bold tracking-widest outline-none bg-amber-50/40">
+                <label class="flex items-center justify-center gap-2 text-xs font-bold text-slate-600 cursor-pointer select-none">
+                    <input type="checkbox" id="mgr_remember" checked class="w-4 h-4 accent-amber-600"> Is phone mein login yaad rakhein
+                </label>
+                <div id="login_err" class="hidden text-xs font-bold text-red-600 bg-red-50 p-2 rounded-lg border border-red-200">Galat Manager Password! Dobara try karein.</div>
+                <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-black py-3.5 rounded-xl shadow-lg text-sm transition">
+                    <i class="fa-solid fa-user-tie mr-1"></i> Manager Panel Kholein
+                </button>
+            </form>
+
+            <div class="mt-4 pt-4 border-t border-slate-200 space-y-2.5">
+                <button type="button" onclick="openWorkerEntryMode()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl shadow transition text-sm">
+                    <i class="fa-solid fa-helmet-safety mr-1"></i> Machine Worker Stitch Entry
+                </button>
+                <button type="button" onclick="setCloudLinkPrompt()" class="text-[11px] font-bold text-indigo-600 underline">
+                    ⚙️ Google Sheet Sync Link Set Karein
+                </button>
+                <div id="login_sync_lbl" class="text-[10px] font-bold text-slate-400">Checking Sheet...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MACHINE WORKER STITCH ENTRY SCREEN -->
+    <div id="worker_entry_screen" class="hidden fixed inset-0 bg-slate-100 z-[998] overflow-y-auto p-3 pb-20">
+        <div class="max-w-lg mx-auto bg-white rounded-2xl shadow-xl border border-teal-200 overflow-hidden my-2">
+            <div class="bg-teal-700 text-white p-4 flex justify-between items-center">
+                <div>
+                    <h2 class="font-black text-lg">Mahi and Devansh co.</h2>
+                    <p class="text-xs text-teal-100">Machine Worker Stitch Entry (Approval ke liye)</p>
+                </div>
+                <button type="button" onclick="closeWorkerEntryMode()" class="bg-teal-900 px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button>
+            </div>
+            <form id="worker_only_form" onsubmit="submitWorkerPendingEntry(event)" class="p-4 space-y-3">
+                <input type="hidden" id="we_photo_thumb">
+                <div class="bg-indigo-50 border-2 border-dashed border-indigo-300 p-3 rounded-xl text-center">
+                    <label class="inline-flex items-center justify-center gap-2 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl cursor-pointer shadow text-sm">
+                        <i class="fa-solid fa-camera"></i>
+                        <span id="scan_btn_text">📷 Machine Display Scan Karein</span>
+                        <input type="file" id="we_scan_input" accept="image/*" capture="environment" onchange="scanMachineDisplay(event, false)" class="hidden">
+                    </label>
+                    <p id="scan_status_msg" class="text-[11px] text-indigo-700 font-semibold mt-1.5">Photo khinche — Stitches, Design aur Frame apne aap bhar jayenge (+ HD Proof)</p>
+                    <img id="we_photo_preview" class="hidden mt-2 mx-auto max-h-36 rounded-lg border shadow-sm cursor-pointer" onclick="openPhotoZoom(this.src)" alt="Proof">
+                </div>
+
+                <div id="we_dup_warn" class="hidden bg-red-50 border-2 border-red-300 text-red-700 p-2.5 rounded-xl text-xs font-bold"></div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div><label class="block text-xs font-bold mb-1">Date *</label><input type="date" id="we_date" onchange="checkWorkerDupWarning()" required class="w-full border p-2.5 rounded-lg bg-slate-50 font-bold text-sm"></div>
+                    <div><label class="block text-xs font-bold mb-1">Shift *</label><select id="we_shift" onchange="checkWorkerDupWarning()" class="w-full border p-2.5 rounded-lg bg-indigo-50 font-bold text-sm"><option value="Day">☀️ Day Shift</option><option value="Night">🌙 Night Shift</option></select></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">Apna Naam / ID Chunein *</label>
+                    <select id="we_worker" onchange="applyWorkerDefaultMachine(this.value, 'we_machno', 'we_machine'); checkWorkerDupWarning();" required class="w-full border border-indigo-300 p-2.5 rounded-lg bg-indigo-50/50 font-bold text-sm"></select>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div><label class="block text-xs font-bold text-teal-800 mb-1">Machine No. *</label><select id="we_machno" onchange="autoSelectMachineType('we_machno', 'we_machine')" required class="w-full border border-teal-300 p-2.5 rounded-lg bg-teal-50 font-bold text-sm"></select></div>
+                    <div><label class="block text-xs font-bold mb-1">Machine Type *</label><select id="we_machine" required class="w-full border p-2.5 rounded-lg bg-slate-50 font-semibold text-sm"></select></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-purple-800 mb-1">Running Lot No. (Optional)</label>
+                    <select id="we_lot_sel" onchange="onWeLotSelect(this.value)" class="w-full border border-purple-200 p-2 rounded-lg bg-purple-50/50 font-bold text-xs"></select>
+                </div>
+                <div class="bg-slate-50 border border-indigo-200 p-3 rounded-xl space-y-2">
+                    <div class="flex justify-between items-center border-b border-indigo-100 pb-1.5">
+                        <span class="text-xs font-bold text-indigo-800">Design-Wise Frame & Stitches</span>
+                        <button type="button" onclick="addWeDesignRow()" class="bg-indigo-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold">+ Add Design</button>
+                    </div>
+                    <div id="we_design_rows" class="space-y-2"></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-emerald-800 mb-1">Total Stitches / Hours *</label>
+                    <input type="number" step="any" id="we_qty" required placeholder="Stitches dalein..." class="w-full border-2 border-emerald-400 p-3 rounded-xl bg-emerald-50 font-black text-lg text-emerald-900">
+                </div>
+                <div class="bg-amber-50 border-2 border-amber-200 p-3 rounded-xl">
+                    <label class="flex items-center gap-2 cursor-pointer font-bold text-amber-900 text-xs select-none">
+                        <input type="checkbox" id="we_has_extra" onchange="document.getElementById('we_extra_box').classList.toggle('hidden', !this.checked)" class="w-4 h-4 accent-amber-600">
+                        <span>➕ Extra Machine Chalayi Hai? (Optional)</span>
+                    </label>
+                    <div id="we_extra_box" class="hidden space-y-2 mt-3 pt-2 border-t border-amber-200">
+                        <label class="inline-flex items-center justify-center gap-1.5 w-full bg-amber-600 text-white font-bold py-2 px-3 rounded-lg cursor-pointer text-xs">
+                            <i class="fa-solid fa-camera"></i> <span id="scan_ex_btn_text">📷 Extra Display Scan Karein</span>
+                            <input type="file" accept="image/*" capture="environment" onchange="scanMachineDisplay(event, true)" class="hidden">
+                        </label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <select id="we_ex_machno" onchange="autoSelectMachineType('we_ex_machno', 'we_ex_machine')" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold"></select>
+                            <select id="we_ex_machine" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-semibold"></select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="we_ex_design" list="base_designs_list" placeholder="Extra Design" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold">
+                            <input type="number" id="we_ex_frame" placeholder="Extra Frame" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold">
+                        </div>
+                        <input type="number" step="any" id="we_ex_qty" placeholder="Extra Stitches / Hours..." class="w-full border border-amber-400 p-2.5 rounded-lg bg-white font-black text-sm text-amber-900">
+                    </div>
+                </div>
+                <div class="bg-sky-50 border border-sky-200 p-3 rounded-xl space-y-2">
+                    <div class="text-xs font-bold text-sky-900">🔁 Agli Shift Handover Note (Optional)</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <input type="number" id="we_ho_rem" placeholder="Baki Frame" class="col-span-1 border border-sky-200 p-2 rounded-lg bg-white text-xs font-bold">
+                        <input type="text" id="we_ho_note" placeholder="Dhaga/Needle/Machine issue..." class="col-span-2 border border-sky-200 p-2 rounded-lg bg-white text-xs">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold mb-1">Note (Optional)</label>
+                    <input type="text" id="we_note" placeholder="Koi remark ho toh likhein..." class="w-full border p-2.5 rounded-lg bg-slate-50 text-sm">
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl shadow-lg text-base">
+                    <i class="fa-solid fa-paper-plane mr-1"></i> Manager Ko Approval Bhejein
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOP STICKY HEADER -->
+    <header class="sticky top-0 z-40 bg-indigo-950 text-white px-3.5 py-3 shadow-md">
+        <div class="max-w-5xl mx-auto flex justify-between items-center gap-2">
+            <div class="flex items-center gap-2.5 min-w-0" onclick="openView('v_home')">
+                <img src="icon.png?v=3" onerror="this.style.display='none'" class="w-8 h-8 rounded-lg shadow object-cover shrink-0" alt="Icon">
+                <div class="min-w-0">
+                    <div class="font-black text-sm md:text-base truncate leading-tight">Mahi & Devansh — Manager</div>
+                    <div class="text-[10px] text-amber-300 font-bold" id="hdr_date_shift">Floor Operations</div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="syncFromSheet(true)" class="bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1">
+                    <i class="fa-solid fa-rotate"></i> <span id="sync_lbl">Sync</span>
+                </button>
+                <button onclick="lockManagerApp()" class="bg-red-600 hover:bg-red-700 px-2.5 py-1.5 rounded-lg text-xs font-bold" title="Lock"><i class="fa-solid fa-lock"></i></button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto p-3 md:p-5 space-y-4">
+
+        <!-- DATE & SHIFT QUICK BAR -->
+        <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+                <button type="button" onclick="shiftWorkDate(-1)" class="px-2.5 py-2 bg-slate-100 rounded-lg text-xs font-bold border"><i class="fa-solid fa-chevron-left"></i></button>
+                <input type="date" id="work_date" onchange="renderCurrentView()" class="border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 rounded-lg font-bold text-xs md:text-sm">
+                <button type="button" onclick="shiftWorkDate(1)" class="px-2.5 py-2 bg-slate-100 rounded-lg text-xs font-bold border"><i class="fa-solid fa-chevron-right"></i></button>
+                <button type="button" onclick="setWorkToday()" class="bg-indigo-100 text-indigo-800 px-2.5 py-2 rounded-lg text-xs font-bold">Aaj</button>
+            </div>
+            <div class="flex items-center gap-2">
+                <select id="work_shift" onchange="renderCurrentView()" class="border border-amber-300 bg-amber-50 px-3 py-1.5 rounded-lg font-bold text-xs md:text-sm text-amber-950">
+                    <option value="Day">☀️ Day Shift</option>
+                    <option value="Night">🌙 Night Shift</option>
+                </select>
+                <button type="button" onclick="sendOwnerDailyWhatsApp()" class="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg text-xs font-bold shadow-sm">
+                    <i class="fa-brands fa-whatsapp mr-1"></i> Owner Report
+                </button>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 1: MANAGER HOME (5 BADE TILES + LIVE SUMMARY)        -->
+        <!-- ========================================================= -->
+        <section id="v_home" class="view-sec active space-y-4">
+            <!-- Today Quick Stats -->
+            <div class="bg-gradient-to-r from-indigo-900 to-indigo-700 text-white p-4 rounded-2xl shadow-md">
+                <div class="flex justify-between items-center mb-3">
+                    <div class="text-xs font-bold text-indigo-200 uppercase tracking-wider">Aaj Ka Live Floor Status</div>
+                    <span id="home_shift_pill" class="bg-white/20 px-2.5 py-0.5 rounded-full text-xs font-bold">☀️ Day</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2 bg-white/10 p-3 rounded-xl text-center">
+                    <div><div class="text-[10px] text-indigo-200">Haziri (Present)</div><div id="kpi_present" class="text-xl font-black">0 / 0</div></div>
+                    <div><div class="text-[10px] text-indigo-200">Total Stitches</div><div id="kpi_stitches" class="text-xl font-black">0</div></div>
+                    <div><div class="text-[10px] text-indigo-200">Total Frames</div><div id="kpi_frames" class="text-xl font-black">0</div></div>
+                </div>
+            </div>
+
+            <!-- 5 BADE COLORFUL ACTION TILES -->
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                <button type="button" onclick="openView('v_approvals')" class="bg-white hover:bg-amber-50 p-4 rounded-2xl shadow-sm border-2 border-amber-200 text-left relative transition active:scale-[0.98]">
+                    <span id="tile_app_badge" class="hidden absolute top-3 right-3 bg-red-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full shadow">0</span>
+                    <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-bell"></i></div>
+                    <div class="font-black text-sm md:text-base text-slate-800">Approvals (Manjuri)</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Worker photo dekhein & 1-click approve</div>
+                </button>
+
+                <button type="button" onclick="openView('v_machines')" class="bg-white hover:bg-teal-50 p-4 rounded-2xl shadow-sm border-2 border-teal-200 text-left relative transition active:scale-[0.98]">
+                    <span id="tile_mc_badge" class="absolute top-3 right-3 bg-teal-100 text-teal-800 text-[10px] font-black px-2 py-0.5 rounded-full">0/0</span>
+                    <div class="w-11 h-11 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-microchip"></i></div>
+                    <div class="font-black text-sm md:text-base text-slate-800">Machine Grid</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">M-1 se M-13 touch karke entry karein</div>
+                </button>
+
+                <button type="button" onclick="openView('v_haziri')" class="bg-white hover:bg-indigo-50 p-4 rounded-2xl shadow-sm border-2 border-indigo-200 text-left relative transition active:scale-[0.98]">
+                    <span id="tile_pend_badge" class="hidden absolute top-3 right-3 bg-orange-500 text-white text-xs font-black px-2 py-0.5 rounded-full">0 Baki</span>
+                    <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-user-check"></i></div>
+                    <div class="font-black text-sm md:text-base text-slate-800">Baki Haziri (1-Tap)</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Fixed staff 1-tap & Machine entry</div>
+                </button>
+
+                <button type="button" onclick="openView('v_maint')" class="bg-white hover:bg-rose-50 p-4 rounded-2xl shadow-sm border-2 border-rose-200 text-left relative transition active:scale-[0.98]">
+                    <span id="tile_stop_badge" class="hidden absolute top-3 right-3 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">0 Band</span>
+                    <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-wrench"></i></div>
+                    <div class="font-black text-sm md:text-base text-slate-800">Machine Band Log</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Belt, Needle, Motor repair likhein</div>
+                </button>
+
+                <button type="button" onclick="openView('v_handover')" class="bg-white hover:bg-sky-50 p-4 rounded-2xl shadow-sm border-2 border-sky-200 text-left transition active:scale-[0.98]">
+                    <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-repeat"></i></div>
+                    <div class="font-black text-sm md:text-base text-slate-800">Shift Handover</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Agli shift ke liye baki frame & note</div>
+                </button>
+
+                <button type="button" onclick="openView('v_today')" class="bg-white hover:bg-emerald-50 p-4 rounded-2xl shadow-sm border-2 border-emerald-200 text-left transition active:scale-[0.98]">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-clipboard-list"></i></div>
+                    <div class="font-black text-sm md:text-base text-slate-800">Aaj Ka Kaam & Notes</div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Saved list aur worker search dekhein</div>
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 2: APPROVALS (BIG HD PHOTO + 1-CLICK APPROVE)        -->
+        <!-- ========================================================= -->
+        <section id="v_approvals" class="view-sec space-y-3">
+            <div class="flex justify-between items-center">
+                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                <h2 class="font-black text-base text-amber-900">🔔 Pending Worker Approvals</h2>
+                <button type="button" onclick="syncFromSheet(true)" class="bg-indigo-100 text-indigo-800 px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate"></i></button>
+            </div>
+            <div id="mgr_approvals_list" class="space-y-3"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 3: LIVE MACHINE GRID (M-1 TO M-13 WALK-AROUND MODE)  -->
+        <!-- ========================================================= -->
+        <section id="v_machines" class="view-sec space-y-3">
+            <div class="flex justify-between items-center">
+                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                <h2 class="font-black text-base text-teal-900">🏭 Machine Grid (Tap to Enter)</h2>
+                <span class="text-[10px] font-bold text-slate-500">🟢Done 🟡Baki 🔴Band</span>
+            </div>
+            <div id="mgr_machine_grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 4: BAKI HAZIRI & 1-TAP ROLL CALL                     -->
+        <!-- ========================================================= -->
+        <section id="v_haziri" class="view-sec space-y-4">
+            <div class="flex justify-between items-center">
+                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                <h2 class="font-black text-base text-indigo-900">⚠️ Baki Haziri (1-Tap)</h2>
+                <button type="button" onclick="openQuickEntryModal()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">+ Nayi Entry</button>
+            </div>
+            <div id="mgr_pending_rollcall" class="space-y-4"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 5: MACHINE BAND / MAINTENANCE LOG                    -->
+        <!-- ========================================================= -->
+        <section id="v_maint" class="view-sec space-y-4">
+            <div class="flex justify-between items-center">
+                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                <h2 class="font-black text-base text-rose-900">🔧 Machine Band / Repair Log</h2>
+                <span></span>
+            </div>
+            <form onsubmit="saveMaintenance(event)" class="bg-white p-4 rounded-2xl shadow-sm border border-rose-200 space-y-3 text-xs">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                    <div><label class="block font-bold mb-1">Machine No. *</label><select id="mt_machno" required class="w-full border border-rose-300 p-2.5 rounded-lg bg-rose-50/40 font-bold"></select></div>
+                    <div><label class="block font-bold mb-1">Status</label><select id="mt_status" class="w-full border p-2.5 rounded-lg font-bold"><option value="Stopped">🔴 Band Hai</option><option value="Fixed">🟢 Chalu Ho Gayi</option></select></div>
+                    <div><label class="block font-bold mb-1">Band Time (Hrs)</label><input type="number" step="any" id="mt_hrs" placeholder="e.g. 1.5" class="w-full border p-2.5 rounded-lg font-bold"></div>
+                    <div><label class="block font-bold mb-1">Mechanic / Part</label><input type="text" id="mt_mech" placeholder="Optional" class="w-full border p-2.5 rounded-lg"></div>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Karan (1-Tap ya Mic se bolein) *</label>
+                    <div class="flex flex-wrap gap-1.5 mb-2">
+                        <button type="button" onclick="appendChip('mt_reason','Dhaga Cut')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Dhaga Cut</button>
+                        <button type="button" onclick="appendChip('mt_reason','Needle / Hook')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Needle / Hook</button>
+                        <button type="button" onclick="appendChip('mt_reason','Belt / Motor')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Belt / Motor</button>
+                        <button type="button" onclick="appendChip('mt_reason','Sensor Issue')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Sensor Issue</button>
+                        <button type="button" onclick="appendChip('mt_reason','Design Change')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Design Change</button>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" id="mt_reason" required placeholder="Machine band hone ka karan likhein..." class="flex-1 border border-rose-300 p-2.5 rounded-lg">
+                        <button type="button" onclick="startVoice('mt_reason')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold" title="Bol kar likhein"><i class="fa-solid fa-microphone"></i></button>
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-black py-3 rounded-xl shadow text-sm">Save Machine Log</button>
+            </form>
+            <div id="mgr_maint_list" class="space-y-2.5"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 6: SHIFT HANDOVER NOTES                              -->
+        <!-- ========================================================= -->
+        <section id="v_handover" class="view-sec space-y-4">
+            <div class="flex justify-between items-center">
+                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                <h2 class="font-black text-base text-sky-900">🔁 Shift Handover Notes</h2>
+                <span></span>
+            </div>
+            <form onsubmit="saveHandover(event)" class="bg-white p-4 rounded-2xl shadow-sm border border-sky-200 space-y-3 text-xs">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                    <div><label class="block font-bold mb-1">Machine No. *</label><select id="ho_machno" required class="w-full border border-sky-300 p-2.5 rounded-lg bg-sky-50/40 font-bold"></select></div>
+                    <div><label class="block font-bold mb-1">Shift Transfer</label><select id="ho_shift" class="w-full border p-2.5 rounded-lg font-bold"><option value="Day → Night">☀️ Day → Night</option><option value="Night → Day">🌙 Night → Day</option></select></div>
+                    <div><label class="block font-bold mb-1">Running Design</label><input type="text" id="ho_design" list="base_designs_list" placeholder="e.g. 1370-C" class="w-full border p-2.5 rounded-lg font-bold"></div>
+                    <div><label class="block font-bold mb-1">Baki Frame</label><input type="number" id="ho_rem" placeholder="0" class="w-full border p-2.5 rounded-lg font-bold"></div>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Handover Note (1-Tap ya Mic) *</label>
+                    <div class="flex flex-wrap gap-1.5 mb-2">
+                        <button type="button" onclick="appendChip('ho_note','Dhaga khatam hone wala hai')" class="bg-sky-50 border border-sky-200 text-sky-900 px-2.5 py-1 rounded-full font-bold">Dhaga Khatam</button>
+                        <button type="button" onclick="appendChip('ho_note','Sequence / Moti check karna')" class="bg-sky-50 border border-sky-200 text-sky-900 px-2.5 py-1 rounded-full font-bold">Moti / Sequence</button>
+                        <button type="button" onclick="appendChip('ho_note','Lot complete hone wala hai')" class="bg-sky-50 border border-sky-200 text-sky-900 px-2.5 py-1 rounded-full font-bold">Lot Complete</button>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" id="ho_note" required placeholder="Agli shift ke liye note..." class="flex-1 border border-sky-300 p-2.5 rounded-lg">
+                        <button type="button" onclick="startVoice('ho_note')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold" title="Bol kar likhein"><i class="fa-solid fa-microphone"></i></button>
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-xl shadow text-sm">Save Handover Note</button>
+            </form>
+            <div id="mgr_handover_list" class="space-y-2.5"></div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- VIEW 7: AAJ KA KAAM & NOTES (NO SALARY / NO BONUS)        -->
+        <!-- ========================================================= -->
+        <section id="v_today" class="view-sec space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                <h2 class="font-black text-base text-emerald-900">📋 Aaj Ka Kaam & Notes</h2>
+                <input type="text" id="today_search" onkeyup="renderTodayList()" placeholder="🔍 Search Worker / M/C..." class="border border-indigo-200 px-3 py-1.5 rounded-lg text-xs bg-white outline-none">
+            </div>
+            <div id="mgr_today_list" class="space-y-2"></div>
+        </section>
+
+    </main>
+
+    <!-- QUICK MACHINE STITCH ENTRY MODAL (SIMPLE + REPEAT LAST + TYPO SHIELD + MIC) -->
+    <div id="quickEntryModal" class="modal fixed inset-0 bg-black bg-opacity-60 z-[120] items-center justify-center p-3">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="bg-teal-700 text-white p-4 flex justify-between items-center shrink-0">
+                <div>
+                    <h3 class="font-black text-base" id="qe_title">✍️ Nayi Haziri / Stitch Entry</h3>
+                    <p class="text-[11px] text-teal-100" id="qe_sub"></p>
+                </div>
+                <button type="button" onclick="closeModal('quickEntryModal')" class="text-2xl font-bold px-2">&times;</button>
+            </div>
+            <form onsubmit="saveQuickEntry(event)" class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+                <div id="qe_dup_warn" class="hidden bg-red-50 border-2 border-red-300 text-red-700 p-2 rounded-lg font-bold"></div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block font-bold mb-1">Worker *</label>
+                        <select id="qe_worker" onchange="onQeWorkerChange()" required class="w-full border border-indigo-300 p-2.5 rounded-lg bg-indigo-50/50 font-bold"></select>
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Haziri Status *</label>
+                        <select id="qe_status" onchange="onQeStatusChange()" class="w-full border border-indigo-300 p-2.5 rounded-lg bg-indigo-50 font-bold">
+                            <option value="Full">✅ Full Day</option>
+                            <option value="Half">🌗 Half Day</option>
+                            <option value="Absent">❌ Absent</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="qe_mach_section" class="space-y-2.5 bg-slate-50 p-3 rounded-xl border border-teal-200">
+                    <div class="flex justify-between items-center">
+                        <span class="font-black text-teal-900">Machine & Production</span>
+                        <button type="button" onclick="repeatLastDesignForMachine()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 px-2.5 py-1 rounded-lg font-bold text-[11px]">
+                            <i class="fa-solid fa-clock-rotate-left mr-1"></i> Kal Wala Design Repeat
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="block font-bold mb-1">Machine No.</label><select id="qe_machno" onchange="autoSelectMachineType('qe_machno','qe_machine')" class="w-full border border-teal-300 p-2 rounded-lg bg-white font-bold"></select></div>
+                        <div><label class="block font-bold mb-1">Machine / Alter</label><select id="qe_machine" class="w-full border p-2 rounded-lg bg-white font-semibold"></select></div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div><label class="block font-bold mb-1">Design No.</label><input type="text" id="qe_design" list="base_designs_list" placeholder="e.g. 1370-C" class="w-full border p-2 rounded-lg bg-white font-bold"></div>
+                        <div><label class="block font-bold mb-1">Frame</label><input type="number" id="qe_frame" placeholder="0" class="w-full border p-2 rounded-lg bg-white font-bold"></div>
+                        <div><label class="block font-bold mb-1 text-emerald-800">Stitches / Hrs *</label><input type="number" step="any" id="qe_qty" oninput="checkTypoShield('qe_qty','qe_machine','qe_typo_warn')" placeholder="0" class="w-full border-2 border-emerald-400 p-2 rounded-lg bg-emerald-50 font-black text-sm"></div>
+                    </div>
+                    <div id="qe_typo_warn" class="hidden bg-red-100 border border-red-400 text-red-800 p-2 rounded-lg font-bold"></div>
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <label class="flex items-center gap-1.5 font-bold text-indigo-900 cursor-pointer"><input type="checkbox" id="qe_shared" onchange="document.getElementById('qe_w2_wrap').classList.toggle('hidden',!this.checked)" class="w-4 h-4 accent-indigo-600"> 50-50 Shared (2 Workers)?</label>
+                        <div><select id="qe_lot" class="w-full border border-purple-200 p-1.5 rounded-lg bg-purple-50 text-[11px] font-bold"></select></div>
+                    </div>
+                    <div id="qe_w2_wrap" class="hidden">
+                        <label class="block font-bold text-indigo-800 mb-1">2nd Partner Worker *</label>
+                        <select id="qe_worker2" class="w-full border border-indigo-300 p-2 rounded-lg bg-white font-bold"></select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-red-700 mb-1">Note / Chutti Karan (Half/Absent par zaroori)</label>
+                    <div class="flex flex-wrap gap-1.5 mb-2">
+                        <button type="button" onclick="appendChip('qe_note','Bimar')" class="bg-red-50 border border-red-200 text-red-700 px-2 py-0.5 rounded-full font-bold">Bimar</button>
+                        <button type="button" onclick="appendChip('qe_note','Gaon Gaya')" class="bg-red-50 border border-red-200 text-red-700 px-2 py-0.5 rounded-full font-bold">Gaon Gaya</button>
+                        <button type="button" onclick="appendChip('qe_note','Urgent Kaam')" class="bg-red-50 border border-red-200 text-red-700 px-2 py-0.5 rounded-full font-bold">Urgent Kaam</button>
+                        <button type="button" onclick="appendChip('qe_note','Late Aaya')" class="bg-red-50 border border-red-200 text-red-700 px-2 py-0.5 rounded-full font-bold">Late Aaya</button>
+                        <button type="button" onclick="appendChip('qe_note','Dhaga / M/C Issue')" class="bg-amber-50 border border-amber-200 text-amber-800 px-2 py-0.5 rounded-full font-bold">M/C Issue</button>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" id="qe_note" placeholder="Remark likhein ya mic dabayein..." class="flex-1 border border-red-200 p-2.5 rounded-lg bg-red-50/30">
+                        <button type="button" onclick="startVoice('qe_note')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold"><i class="fa-solid fa-microphone"></i></button>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl shadow text-sm">
+                    <i class="fa-solid fa-check-circle mr-1"></i> Save Haziri
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- EDIT & APPROVE PENDING MODAL -->
+    <div id="editApprovalModal" class="modal fixed inset-0 bg-black bg-opacity-65 z-[130] items-center justify-center p-3">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="bg-amber-600 text-white p-4 flex justify-between items-center shrink-0">
+                <h3 class="font-bold text-base"><i class="fa-solid fa-pen-to-square mr-1"></i> Edit & Approve</h3>
+                <button type="button" onclick="closeModal('editApprovalModal')" class="text-2xl font-bold px-2">&times;</button>
+            </div>
+            <form onsubmit="saveAndApprovePending(event)" class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+                <input type="hidden" id="ea_id">
+                <div id="ea_photo_wrap" class="hidden text-center bg-slate-100 p-2 rounded-xl border">
+                    <img id="ea_photo_img" class="mx-auto max-h-48 rounded-lg border shadow cursor-pointer" onclick="openPhotoZoom(this.src)" alt="Proof">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="block font-bold mb-1">Date</label><input type="date" id="ea_date" required class="w-full border p-2 rounded-lg font-bold"></div>
+                    <div><label class="block font-bold mb-1">Shift</label><select id="ea_shift" class="w-full border p-2 rounded-lg font-bold"><option value="Day">☀️ Day</option><option value="Night">🌙 Night</option></select></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="block font-bold mb-1">Machine No.</label><select id="ea_machno" onchange="autoSelectMachineType('ea_machno','ea_machine')" class="w-full border p-2 rounded-lg font-bold bg-teal-50"></select></div>
+                    <div><label class="block font-bold mb-1">Machine Type</label><select id="ea_machine" class="w-full border p-2 rounded-lg font-semibold"></select></div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div><label class="block font-bold mb-1">Design</label><input type="text" id="ea_design" class="w-full border p-2 rounded-lg font-bold"></div>
+                    <div><label class="block font-bold mb-1">Total Stitches</label><input type="number" step="any" id="ea_qty" oninput="checkTypoShield('ea_qty','ea_machine','ea_typo_warn')" required class="w-full border-2 border-emerald-400 p-2 rounded-lg font-black bg-emerald-50"></div>
+                    <div><label class="block font-bold mb-1">Frame</label><input type="number" id="ea_frame" class="w-full border p-2 rounded-lg font-bold"></div>
+                </div>
+                <div id="ea_typo_warn" class="hidden bg-red-100 border border-red-400 text-red-800 p-2 rounded-lg font-bold"></div>
+                <div id="ea_extra_wrap" class="hidden bg-amber-50 p-2.5 rounded-xl border border-amber-300 space-y-2">
+                    <div class="font-bold text-amber-900">Extra Machine</div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <input type="text" id="ea_ex_machno" placeholder="Ex M/C" class="border p-1.5 rounded bg-white font-bold">
+                        <input type="number" step="any" id="ea_ex_qty" placeholder="Ex Stitches" class="border p-1.5 rounded bg-white font-bold">
+                        <input type="number" id="ea_ex_frame" placeholder="Ex Frame" class="border p-1.5 rounded bg-white font-bold">
+                    </div>
+                </div>
+                <div><label class="block font-bold mb-1">Note</label><input type="text" id="ea_note" class="w-full border p-2 rounded-lg"></div>
+                <button type="submit" class="w-full bg-emerald-600 text-white font-black py-3 rounded-xl shadow text-sm">✓ Save & Approve</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- PHOTO FULLSCREEN ZOOM -->
+    <div id="photoModal" class="modal fixed inset-0 bg-black bg-opacity-90 z-[150] items-center justify-center p-4" onclick="closeModal('photoModal')">
+        <img id="photoModalImg" class="max-w-full max-h-[90vh] rounded-xl border-2 border-white shadow-2xl" alt="HD Proof">
+    </div>
+
+    <!-- BOTTOM NAVIGATION BAR -->
+    <nav class="fixed bottom-0 w-full bg-white border-t flex justify-around text-[11px] font-bold z-[100] py-2 shadow-lg">
+        <button onclick="openView('v_home')" id="bnav_v_home" class="bnav-btn flex flex-col items-center text-indigo-700"><i class="fa-solid fa-house text-base mb-0.5"></i> Home</button>
+        <button onclick="openView('v_approvals')" id="bnav_v_approvals" class="bnav-btn flex flex-col items-center text-slate-500 relative"><i class="fa-solid fa-bell text-base mb-0.5"></i> Approval<span id="bnav_app_badge" class="hidden absolute -top-1 right-0 bg-red-600 text-white px-1.5 rounded-full text-[9px]">0</span></button>
+        <button onclick="openView('v_machines')" id="bnav_v_machines" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-microchip text-base mb-0.5"></i> M/C Grid</button>
+        <button onclick="openView('v_haziri')" id="bnav_v_haziri" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-user-check text-base mb-0.5"></i> Haziri</button>
+        <button onclick="openView('v_maint')" id="bnav_v_maint" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-wrench text-base mb-0.5"></i> Repair</button>
+    </nav>
+
+    <datalist id="base_designs_list"></datalist>
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full shadow-xl opacity-0 z-[200] text-xs font-bold"><span id="toastMsg">Saved!</span></div>
+
+    <script>
+        // APNA GOOGLE APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN:
+        const DEFAULT_SCRIPT_URL = 'MERA_COPIED_URL_YAHAN_PASTE_KAREIN';
+
+        let cloudSnapshot = null, currentView = 'v_home';
+        let managerPassword = String(localStorage.getItem('karkhana_managerPass') || '5678').trim();
+        let ownerWa = localStorage.getItem('karkhana_ownerWa') || '';
+        let alterRule = { rate: 120, minHrs: 0 };
+        let paymentModes = [], machineNumbers = [], workerTypes = [], workers = [], lots = [], designs = [], machineRules = [], attendance = [], pendingEntries = [], handoverNotes = [], maintenanceLogs = [];
+
+        function getScriptUrl() { let s = (localStorage.getItem('karkhana_scriptUrl') || '').trim(); return (s && s.startsWith('https://script.google.com/')) ? s : DEFAULT_SCRIPT_URL; }
+        function isCloudConfigured() { let u = getScriptUrl(); return u && u.startsWith('https://script.google.com/'); }
+        function setCloudLinkPrompt() {
+            let cur = isCloudConfigured() ? getScriptUrl() : '';
+            let u = prompt('Google Apps Script Web App URL paste karein:', cur);
+            if (u && u.trim().startsWith('https://script.google.com/')) {
+                localStorage.setItem('karkhana_scriptUrl', u.trim());
+                showToast('Link Saved! Syncing...');
+                syncFromSheet(true);
+            } else if (u !== null) alert('Sahi Google Apps Script URL dalein!');
+        }
+        function setSyncText(txt) {
+            let a = document.getElementById('sync_lbl'), b = document.getElementById('login_sync_lbl');
+            if (a) a.innerText = txt; if (b) b.innerText = txt;
+        }
+        function getAutoShift() { let h = new Date().getHours(); return (h >= 7 && h < 19) ? 'Day' : 'Night'; }
+        function getDaysInMonth(ym) { if (!ym) return 30; let p = ym.split('-'); return new Date(p[0], p[1], 0).getDate(); }
+        function getWorkerCode(w) { return (w && w.code) ? w.code : (w ? w.id : '-'); }
+        function getWorkerLabel(w) { return w ? `[${getWorkerCode(w)}] ${w.name}` : 'Unknown'; }
+        function getActiveWorkers() { return workers.filter(w => w && w.isActive !== false).sort((a, b) => getWorkerCode(a).localeCompare(getWorkerCode(b), undefined, { numeric: true })); }
+        function getWorkerProdMode(w) { if (!w) return 'false'; let c = workerTypes.find(t => t && t.name === w.type); if (!c) return 'false'; return c.prodMode || (c.hasProduction ? 'true' : 'false'); }
+        function isWorkerMachineType(w) { let m = getWorkerProdMode(w); return m === 'true' || m === 'optional'; }
+        function getPaymentMode(id) {
+            let found = paymentModes.find(p => p && p.id === id);
+            if (found) return found;
+            if (id === 'Shared50') return { id: 'Shared50', name: 'Shared 50-50', dayMult: 0.5, bonusType: 'stitch', bonusMult: 0.5, flatBonus: 0, isShared: true };
+            if (id === 'ExtraStitch') return { id: 'ExtraStitch', name: 'Extra Stitch', dayMult: 0, bonusType: 'stitch', bonusMult: 1, flatBonus: 0, isShared: false };
+            return { id: 'Normal', name: 'Normal', dayMult: 1, bonusType: 'stitch', bonusMult: 1, flatBonus: 0, isShared: false };
+        }
+        function isAlterMachine(name, modeId) {
+            if (!name || name === 'NONE') return false;
+            if (name === 'ALTER') return true;
+            let r = machineRules.find(x => x && x.name === name);
+            if (r && r.unitType === 'alter') return true;
+            return modeId && getPaymentMode(modeId).bonusType === 'alter';
+        }
+        // Silent background bonus calculator so Owner Sheet gets exact bonus (NEVER SHOWN TO MANAGER)
+        function calcSilentBonus(pmObj, machine, designCode, qty, frame, dateStr, status, designItems = null) {
+            if (status === 'Absent') return 0;
+            let baseAuto = 0, rule = machineRules.find(r => r && r.name === machine);
+            let isAlt = (rule && rule.unitType === 'alter') || machine === 'ALTER' || pmObj.bonusType === 'alter';
+            if (isAlt) {
+                if ((qty || 0) > 0) {
+                    if (rule) {
+                        if (rule.rateMode === 'slabs' && rule.rateSlabs?.length) rule.rateSlabs.forEach(s => { let f = parseFloat(s.from)||0, t = (s.to && parseFloat(s.to)>0) ? parseFloat(s.to) : Infinity, r = parseFloat(s.rate)||0; if (qty > f && t > f && r > 0) baseAuto += (Math.min(qty, t) - f) * r; });
+                        else if (qty > (rule.min || 0)) baseAuto += (qty - (rule.min || 0)) * (rule.rate || 0);
+                        if (rule.mLim1 > 0 && qty >= rule.mLim1) baseAuto += rule.mBon1; if (rule.mLim2 > 0 && qty >= rule.mLim2) baseAuto += rule.mBon2; if (rule.mLim3 > 0 && qty >= rule.mLim3) baseAuto += rule.mBon3;
+                    } else baseAuto = Math.max(0, qty - (alterRule.minHrs || 0)) * (alterRule.rate || 120);
+                }
+            } else if (pmObj.bonusType === 'fixPagar') {
+                if (rule && rule.fixSal > 0) { baseAuto = rule.fixSal / getDaysInMonth(dateStr.substring(0, 7)); if (status === 'Half') baseAuto /= 2; }
+            } else if (pmObj.bonusType === 'stitch') {
+                if (rule) {
+                    if (rule.rateMode === 'slabs' && rule.rateSlabs?.length) rule.rateSlabs.forEach(s => { let f = parseFloat(s.from)||0, t = (s.to && parseFloat(s.to)>0) ? parseFloat(s.to) : Infinity, r = parseFloat(s.rate)||0; if (qty > f && t > f && r > 0) baseAuto += ((Math.min(qty, t) - f) / 1000) * r; });
+                    else if (qty > (rule.min || 0)) baseAuto += ((qty - (rule.min || 0)) / 1000) * (rule.rate || 0);
+                    if (rule.mLim1 > 0 && qty >= rule.mLim1) baseAuto += rule.mBon1; if (rule.mLim2 > 0 && qty >= rule.mLim2) baseAuto += rule.mBon2; if (rule.mLim3 > 0 && qty >= rule.mLim3) baseAuto += rule.mBon3;
+                }
+                let items = (Array.isArray(designItems) && designItems.length) ? designItems : [{ design: designCode, qty, frame }];
+                items.forEach(it => {
+                    let d = designs.find(x => x && x.code === it.design);
+                    if (d) {
+                        if (d.fixBonus > 0) baseAuto += d.fixBonus;
+                        if (d.fLim1 > 0 && it.frame >= d.fLim1) baseAuto += d.fBon1; if (d.fLim2 > 0 && it.frame >= d.fLim2) baseAuto += d.fBon2; if (d.fLim3 > 0 && it.frame >= d.fLim3) baseAuto += d.fBon3;
+                        if (d.sLim1 > 0 && it.qty >= d.sLim1) baseAuto += d.sBon1; if (d.sLim2 > 0 && it.qty >= d.sLim2) baseAuto += d.sBon2; if (d.sLim3 > 0 && it.qty >= d.sLim3) baseAuto += d.sBon3;
+                    }
+                });
+            }
+            return (baseAuto * (pmObj.bonusMult ?? 1)) + (parseFloat(pmObj.flatBonus) || 0);
+        }
+
+        // ====== SAFE CLOUD SYNC (NEVER OVERWRITES OWNER'S WORKERS / SALARY / UPAD) ======
+        function applyCloudData(d) {
+            if (!d) return;
+            cloudSnapshot = d;
+            if (d.managerPassword) { managerPassword = String(d.managerPassword).trim(); localStorage.setItem('karkhana_managerPass', managerPassword); }
+            if (d.ownerWa !== undefined) { ownerWa = String(d.ownerWa); localStorage.setItem('karkhana_ownerWa', ownerWa); }
+            if (d.alterRule) alterRule = { ...alterRule, ...d.alterRule };
+            if (Array.isArray(d.paymentModes)) paymentModes = d.paymentModes;
+            if (Array.isArray(d.machineNumbers)) machineNumbers = d.machineNumbers;
+            if (Array.isArray(d.workerTypes)) workerTypes = d.workerTypes;
+            if (Array.isArray(d.workers)) workers = d.workers;
+            if (Array.isArray(d.lots)) lots = d.lots;
+            if (Array.isArray(d.designs)) designs = d.designs;
+            if (Array.isArray(d.machineRules)) machineRules = d.machineRules;
+            if (Array.isArray(d.attendance)) attendance = d.attendance;
+            if (Array.isArray(d.pendingEntries)) pendingEntries = d.pendingEntries;
+            if (Array.isArray(d.handoverNotes)) handoverNotes = d.handoverNotes;
+            if (Array.isArray(d.maintenanceLogs)) maintenanceLogs = d.maintenanceLogs;
+            localStorage.setItem('mgr_cache', JSON.stringify(d));
+        }
+
+        async function syncFromSheet(showNotify = false) {
+            if (!isCloudConfigured()) { setSyncText('Set Link'); return; }
+            setSyncText('Syncing...');
+            try {
+                let res = await fetch(getScriptUrl() + '?t=' + Date.now());
+                let json = await res.json();
+                if (json.status === 'ok' && json.data) {
+                    applyCloudData(json.data);
+                    refreshSelectors();
+                    renderCurrentView();
+                    setSyncText('🟢 Live');
+                    if (showNotify) showToast('✅ Fresh Data Synced!');
+                } else setSyncText('🟢 Ready');
+            } catch (e) {
+                setSyncText('🔴 Offline');
+                if (showNotify) showToast('Internet / Sheet error!');
+            }
+        }
+
+        async function safeCloudMutate(mutatorFn, successMsg) {
+            setSyncText('Saving...');
+            try {
+                let baseObj = cloudSnapshot ? JSON.parse(JSON.stringify(cloudSnapshot)) : {};
+                if (isCloudConfigured()) {
+                    let res = await fetch(getScriptUrl() + '?t=' + Date.now());
+                    let json = await res.json();
+                    if (json.status === 'ok' && json.data) {
+                        baseObj = json.data;
+                        applyCloudData(baseObj);
+                    }
+                }
+                baseObj.attendance = Array.isArray(baseObj.attendance) ? baseObj.attendance : [];
+                baseObj.pendingEntries = Array.isArray(baseObj.pendingEntries) ? baseObj.pendingEntries : [];
+                baseObj.handoverNotes = Array.isArray(baseObj.handoverNotes) ? baseObj.handoverNotes : [];
+                baseObj.maintenanceLogs = Array.isArray(baseObj.maintenanceLogs) ? baseObj.maintenanceLogs : [];
+
+                mutatorFn(baseObj);
+                baseObj.updatedAt = new Date().toISOString();
+                applyCloudData(baseObj);
+
+                if (isCloudConfigured()) {
+                    let saveRes = await fetch(getScriptUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(baseObj) });
+                    let saveJson = await saveRes.json();
+                    if (saveJson.status !== 'ok') throw new Error('Save failed');
+                    setSyncText('🟢 Saved');
+                } else setSyncText('Local');
+
+                refreshSelectors();
+                renderCurrentView();
+                if (successMsg) showToast(successMsg);
+            } catch (err) {
+                setSyncText('🔴 Err');
+                showToast('Save error! Internet check karke dubara try karein.');
+            }
+        }
+
+        // ====== LOGIN & VIEW SWITCHING ======
+        function checkLogin() {
+            let unlocked = localStorage.getItem('mgr_keep_login') === 'true' || sessionStorage.getItem('mgr_unlocked') === 'true';
+            document.getElementById('login_screen').style.display = unlocked ? 'none' : 'flex';
+        }
+        function handleManagerLogin(e) {
+            e.preventDefault();
+            let pass = String(document.getElementById('mgr_pass_inp').value || '').trim();
+            if (pass === String(managerPassword || '5678').trim()) {
+                sessionStorage.setItem('mgr_unlocked', 'true');
+                if (document.getElementById('mgr_remember').checked) localStorage.setItem('mgr_keep_login', 'true');
+                else localStorage.removeItem('mgr_keep_login');
+                document.getElementById('mgr_pass_inp').value = '';
+                document.getElementById('login_err').classList.add('hidden');
+                document.getElementById('login_screen').style.display = 'none';
+                renderCurrentView();
+                showToast('👔 Manager Panel Open!');
+            } else {
+                document.getElementById('login_err').classList.remove('hidden');
+            }
+        }
+        function lockManagerApp() {
+            sessionStorage.removeItem('mgr_unlocked');
+            localStorage.removeItem('mgr_keep_login');
+            checkLogin();
+        }
+        function openView(vId) {
+            currentView = vId;
+            document.querySelectorAll('.view-sec').forEach(s => s.classList.remove('active'));
+            let el = document.getElementById(vId); if (el) el.classList.add('active');
+            document.querySelectorAll('.bnav-btn').forEach(b => { b.classList.remove('text-indigo-700'); b.classList.add('text-slate-500'); });
+            let nb = document.getElementById('bnav_' + vId); if (nb) { nb.classList.remove('text-slate-500'); nb.classList.add('text-indigo-700'); }
+            renderCurrentView();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        function closeModal(id) { document.getElementById(id)?.classList.remove('active'); }
+        function openPhotoZoom(src) { if (!src) return; document.getElementById('photoModalImg').src = src; document.getElementById('photoModal').classList.add('active'); }
+
+        function getWorkDate() { return document.getElementById('work_date').value || new Date().toISOString().slice(0, 10); }
+        function getWorkShift() { return document.getElementById('work_shift').value || 'Day'; }
+        function shiftWorkDate(d) { let dt = new Date(getWorkDate() + 'T00:00:00'); dt.setDate(dt.getDate() + d); document.getElementById('work_date').value = dt.toISOString().slice(0, 10); renderCurrentView(); }
+        function setWorkToday() { document.getElementById('work_date').valueAsDate = new Date(); document.getElementById('work_shift').value = getAutoShift(); renderCurrentView(); }
+
+        // ====== SELECTORS & VOICE / CHIPS HELPERS ======
+        function getMachNoOpts() { return machineNumbers.map(m => `<option value="${m.no}">${m.no}${m.defaultType?' ('+m.defaultType+')':''}</option>`).join('') || '<option value="-">-</option>'; }
+        function getMachTypeOpts() { return machineRules.map(m => `<option value="${m.name}">${m.unitType==='alter'?'⏱️ ':''}${m.name}</option>`).join(''); }
+        function autoSelectMachineType(noId, typeId) {
+            let noEl = document.getElementById(noId), tyEl = document.getElementById(typeId); if (!noEl || !tyEl) return;
+            let mn = machineNumbers.find(m => m && m.no === noEl.value);
+            if (mn && mn.defaultType && Array.from(tyEl.options).some(o => o.value === mn.defaultType)) tyEl.value = mn.defaultType;
+        }
+        function getWorkerDefaultMachine(wId) {
+            let w = workers.find(x => x && x.id === wId);
+            if (w && w.defaultMachineNo) { let mn = machineNumbers.find(m => m && m.no === w.defaultMachineNo); return { machineNo: w.defaultMachineNo, machine: mn?.defaultType || '' }; }
+            let last = attendance.filter(a => a && a.workerId === wId && a.machineNo && a.machineNo !== '-').sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+            return last ? { machineNo: last.machineNo, machine: last.machine || '' } : null;
+        }
+        function applyWorkerDefaultMachine(wId, noId, typeId) {
+            let def = getWorkerDefaultMachine(wId); if (!def) return;
+            let n = document.getElementById(noId), t = document.getElementById(typeId);
+            if (n && def.machineNo && Array.from(n.options).some(o => o.value === def.machineNo)) { n.value = def.machineNo; autoSelectMachineType(noId, typeId); }
+            if (t && def.machine && Array.from(t.options).some(o => o.value === def.machine)) t.value = def.machine;
+        }
+        function refreshSelectors() {
+            let actW = getActiveWorkers(), wHtml = actW.map(w => `<option value="${w.id}">[${getWorkerCode(w)}] ${w.name} (${w.type})</option>`).join('');
+            ['qe_worker', 'qe_worker2'].forEach(id => { let el = document.getElementById(id); if (el) el.innerHTML = wHtml; });
+            let mnHtml = getMachNoOpts(), mtHtml = getMachTypeOpts();
+            ['mt_machno', 'ho_machno', 'qe_machno', 'ea_machno', 'we_machno', 'we_ex_machno'].forEach(id => { let el = document.getElementById(id); if (el) el.innerHTML = mnHtml; });
+            ['qe_machine', 'ea_machine', 'we_machine', 'we_ex_machine'].forEach(id => { let el = document.getElementById(id); if (el) el.innerHTML = mtHtml; });
+            let lotHtml = '<option value="">-- Lot (Optional) --</option>' + lots.filter(l => l && l.status !== 'Completed').map(l => `<option value="${l.lotNo}">${l.lotNo} (${l.designNo})</option>`).join('');
+            ['qe_lot', 'we_lot_sel'].forEach(id => { let el = document.getElementById(id); if (el) el.innerHTML = lotHtml; });
+            let dl = document.getElementById('base_designs_list');
+            if (dl) dl.innerHTML = [...new Set(designs.filter(d => d && d.code).map(d => d.code))].map(c => `<option value="${c}">`).join('');
+        }
+        function appendChip(inputId, text) {
+            let el = document.getElementById(inputId); if (!el) return;
+            el.value = el.value.trim() ? (el.value.trim() + ', ' + text) : text;
+        }
+        function startVoice(inputId) {
+            let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) { showToast('Is browser mein Mic support nahi hai.'); return; }
+            let rec = new SR(); rec.lang = 'hi-IN'; rec.interimResults = false;
+            showToast('🎤 Boliye...');
+            rec.onresult = ev => { let txt = ev.results[0][0].transcript; appendChip(inputId, txt); showToast('✅ Likh diya!'); };
+            rec.onerror = () => showToast('Mic sun nahi paya, dobara try karein.');
+            rec.start();
+        }
+        function checkTypoShield(qtyId, machId, warnId) {
+            let q = parseFloat(document.getElementById(qtyId)?.value) || 0, m = document.getElementById(machId)?.value || '', wEl = document.getElementById(warnId);
+            if (!wEl) return;
+            if (!q || isAlterMachine(m, 'Normal')) { wEl.classList.add('hidden'); return; }
+            if (q < 50000 || q > 600000) {
+                wEl.innerText = `⚠️ Alert: ${q.toLocaleString('en-IN')} stitches aam range (50k - 6L) se bahar lag rahe hain! Zero check kar lein.`;
+                wEl.classList.remove('hidden');
+            } else wEl.classList.add('hidden');
+        }
+
+        // ====== RENDER ALL VIEWS ======
+        function renderCurrentView() {
+            let dStr = getWorkDate(), sh = getWorkShift();
+            document.getElementById('hdr_date_shift').innerText = `${dStr} • ${sh} Shift`;
+            document.getElementById('home_shift_pill').innerText = sh === 'Night' ? '🌙 Night Shift' : '☀️ Day Shift';
+
+            // Update Badges & KPIs
+            let actW = getActiveWorkers();
+            let dayAtt = attendance.filter(a => a && a.date === dStr);
+            let presentC = dayAtt.filter(a => a.status !== 'Absent').length;
+            let totSt = 0, totFr = 0;
+            dayAtt.forEach(a => {
+                if (a.machine && a.machine !== 'NONE' && !isAlterMachine(a.machine, a.mode)) { totSt += (a.qty || 0); totFr += (a.frame || 0); }
+                if (a.hasExtraMachine && a.extraMachine && !isAlterMachine(a.extraMachine, a.extraMode)) { totSt += (a.extraQty || 0); totFr += (a.extraFrame || 0); }
+            });
+            document.getElementById('kpi_present').innerText = `${presentC} / ${actW.length}`;
+            document.getElementById('kpi_stitches').innerText = totSt >= 100000 ? (totSt / 100000).toFixed(2) + 'L' : totSt.toLocaleString('en-IN');
+            document.getElementById('kpi_frames').innerText = totFr;
+
+            let pApp = pendingEntries.length;
+            ['tile_app_badge', 'bnav_app_badge'].forEach(id => { let el = document.getElementById(id); if (el) { el.innerText = pApp; el.classList.toggle('hidden', pApp === 0); } });
+
+            let doneIds = new Set(dayAtt.map(a => a.workerId));
+            let pendW = actW.filter(w => !doneIds.has(w.id));
+            let pb = document.getElementById('tile_pend_badge');
+            if (pb) { pb.innerText = pendW.length + ' Baki'; pb.classList.toggle('hidden', pendW.length === 0); }
+
+            let stopC = maintenanceLogs.filter(m => m && m.status === 'Stopped').length;
+            let sb = document.getElementById('tile_stop_badge');
+            if (sb) { sb.innerText = stopC + ' Band'; sb.classList.toggle('hidden', stopC === 0); }
+
+            let shDoneMc = new Set(dayAtt.filter(a => (a.shift || 'Day') === sh && a.machineNo).map(a => a.machineNo));
+            let mcb = document.getElementById('tile_mc_badge');
+            if (mcb) mcb.innerText = `${shDoneMc.size}/${machineNumbers.length}`;
+
+            if (currentView === 'v_approvals') renderApprovals();
+            if (currentView === 'v_machines') renderMachineGrid();
+            if (currentView === 'v_haziri') renderPendingRollCall();
+            if (currentView === 'v_maint') renderMaintList();
+            if (currentView === 'v_handover') renderHandoverList();
+            if (currentView === 'v_today') renderTodayList();
+        }
+
+        // 1. APPROVALS VIEW (DIRECT BIG HD PHOTO + 1-CLICK APPROVE, NO SALARY)
+        function renderApprovals() {
+            let box = document.getElementById('mgr_approvals_list');
+            if (!pendingEntries.length) { box.innerHTML = '<div class="bg-white p-8 rounded-2xl text-center text-sm text-slate-400 border">🎉 Koi pending approval baki nahi hai!</div>'; return; }
+            box.innerHTML = pendingEntries.map(p => {
+                let w = workers.find(x => x && x.id === p.workerId);
+                let photo = p.photoThumb ? `<img src="${p.photoThumb}" onclick="openPhotoZoom(this.src)" class="w-full max-h-52 object-contain bg-slate-900 rounded-xl border border-indigo-200 cursor-pointer mb-2.5" alt="Display Photo">` : '';
+                let extra = p.hasExtraMachine ? `<div class="bg-amber-100 text-amber-900 p-2 rounded-lg text-xs font-bold mt-1.5">+ Extra: [${p.extraMachineNo||'-'}] ${p.extraDesign||'-'} • ${(p.extraQty||0).toLocaleString('en-IN')} st (${p.extraFrame||0} fr)</div>` : '';
+                let warn = (!isAlterMachine(p.machine, 'Normal') && (p.qty < 50000 || p.qty > 600000)) ? `<div class="bg-red-100 text-red-700 p-2 rounded-lg text-xs font-black mt-1.5">⚠️ Stitches Check Karein (${p.qty.toLocaleString('en-IN')})</div>` : '';
+                return `<div class="bg-white p-4 rounded-2xl shadow-sm border-2 border-amber-300">
+                    ${photo}
+                    <div class="flex justify-between items-start gap-2">
+                        <div>
+                            <div class="font-black text-base text-slate-800">${w ? getWorkerLabel(w) : 'Unknown'}</div>
+                            <div class="text-xs text-slate-500 font-semibold">${p.date} • ${p.shift} Shift ${p.submittedAt ? '• ' + p.submittedAt : ''}</div>
+                        </div>
+                        <span class="bg-teal-600 text-white px-2.5 py-1 rounded-lg text-xs font-black">${p.machineNo || '-'}</span>
+                    </div>
+                    <div class="mt-2 bg-slate-50 p-2.5 rounded-xl border text-xs grid grid-cols-3 gap-2 text-center">
+                        <div><div class="text-[10px] text-slate-500">Design</div><div class="font-black text-indigo-900 truncate">${p.design || '-'}</div></div>
+                        <div><div class="text-[10px] text-slate-500">Stitches</div><div class="font-black text-emerald-700 text-sm">${(p.qty||0).toLocaleString('en-IN')}</div></div>
+                        <div><div class="text-[10px] text-slate-500">Frame</div><div class="font-black text-slate-800">${p.frame || 0}</div></div>
+                    </div>
+                    ${extra}${warn}
+                    ${p.note && p.note !== '-' ? `<div class="mt-1.5 text-xs text-red-600 font-bold">📝 Note: ${p.note}</div>` : ''}
+                    <div class="grid grid-cols-3 gap-2 mt-3">
+                        <button type="button" onclick="approvePending('${p.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl font-black text-xs shadow">✓ Approve</button>
+                        <button type="button" onclick="openEditApproval('${p.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-bold text-xs shadow">✏️ Edit</button>
+                        <button type="button" onclick="rejectPending('${p.id}')" class="bg-red-100 hover:bg-red-200 text-red-700 py-2.5 rounded-xl font-bold text-xs">✕ Reject</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+        function openEditApproval(id) {
+            let p = pendingEntries.find(x => x && x.id === id); if (!p) return;
+            document.getElementById('ea_id').value = p.id;
+            document.getElementById('ea_date').value = p.date;
+            document.getElementById('ea_shift').value = p.shift || 'Day';
+            document.getElementById('ea_machno').value = p.machineNo || '';
+            document.getElementById('ea_machine').value = p.machine || '';
+            document.getElementById('ea_design').value = p.design || '';
+            document.getElementById('ea_qty').value = p.qty || 0;
+            document.getElementById('ea_frame').value = p.frame || 0;
+            document.getElementById('ea_note').value = p.note === '-' ? '' : p.note;
+            let pw = document.getElementById('ea_photo_wrap');
+            if (p.photoThumb) { document.getElementById('ea_photo_img').src = p.photoThumb; pw.classList.remove('hidden'); } else pw.classList.add('hidden');
+            let ew = document.getElementById('ea_extra_wrap');
+            if (p.hasExtraMachine) { ew.classList.remove('hidden'); document.getElementById('ea_ex_machno').value = p.extraMachineNo || ''; document.getElementById('ea_ex_qty').value = p.extraQty || 0; document.getElementById('ea_ex_frame').value = p.extraFrame || 0; } else ew.classList.add('hidden');
+            checkTypoShield('ea_qty', 'ea_machine', 'ea_typo_warn');
+            document.getElementById('editApprovalModal').classList.add('active');
+        }
+        function saveAndApprovePending(e) {
+            e.preventDefault();
+            let id = document.getElementById('ea_id').value;
+            let upd = {
+                date: document.getElementById('ea_date').value, shift: document.getElementById('ea_shift').value,
+                machineNo: document.getElementById('ea_machno').value, machine: document.getElementById('ea_machine').value,
+                design: document.getElementById('ea_design').value.trim() || '-', qty: parseFloat(document.getElementById('ea_qty').value) || 0,
+                frame: parseFloat(document.getElementById('ea_frame').value) || 0, note: document.getElementById('ea_note').value.trim() || '-'
+            };
+            closeModal('editApprovalModal');
+            approvePending(id, upd);
+        }
+        function approvePending(id, override = null) {
+            safeCloudMutate(data => {
+                let p = data.pendingEntries.find(x => x && x.id === id); if (!p) return;
+                if (override) { Object.assign(p, override); p.designItems = [{ design: p.design, qty: p.qty, frame: p.frame }]; }
+                let items = (Array.isArray(p.designItems) && p.designItems.length) ? p.designItems : [{ design: p.design, qty: p.qty, frame: p.frame }];
+                let bon = calcSilentBonus(getPaymentMode('Normal'), p.machine, p.design, p.qty, p.frame, p.date, 'Full', items);
+                let exBon = p.hasExtraMachine ? calcSilentBonus(getPaymentMode('ExtraStitch'), p.extraMachine, p.extraDesign, p.extraQty, p.extraFrame, p.date, 'Full') : 0;
+                data.attendance.push({
+                    id: 'A_' + Date.now(), workerId: p.workerId, date: p.date, shift: p.shift || 'Day', status: 'Full',
+                    lotNo: p.lotNo || '', mode: 'Normal', machineNo: p.machineNo, machine: p.machine, design: p.design,
+                    designItems: items, frame: p.frame, qty: p.qty, customBonus: 0, note: p.note || '-',
+                    hasExtraMachine: !!p.hasExtraMachine, extraMode: p.hasExtraMachine ? 'ExtraStitch' : '',
+                    extraMachineNo: p.extraMachineNo || '', extraMachine: p.extraMachine || '',
+                    extraDesign: p.extraDesign || '-', extraFrame: p.extraFrame || 0, extraQty: p.extraQty || 0,
+                    extraBonus: exBon, finalBonus: bon + exBon
+                });
+                data.pendingEntries = data.pendingEntries.filter(x => x && x.id !== id);
+            }, '✅ Entry Approve Ho Gayi!');
+        }
+        function rejectPending(id) {
+            if (!confirm('Is entry ko Reject (Delete) karein?')) return;
+            safeCloudMutate(data => { data.pendingEntries = data.pendingEntries.filter(x => x && x.id !== id); }, '❌ Entry Reject Ho Gayi!');
+        }
+
+        // 2. LIVE MACHINE GRID (M-1 TO M-13)
+        function renderMachineGrid() {
+            let box = document.getElementById('mgr_machine_grid'), dStr = getWorkDate(), sh = getWorkShift();
+            if (!machineNumbers.length) { box.innerHTML = '<div class="col-span-full bg-white p-6 rounded-xl text-center text-xs text-slate-400">Admin app mein Machine Numbers add karein.</div>'; return; }
+            box.innerHTML = machineNumbers.map(mn => {
+                let stopLog = maintenanceLogs.find(m => m && m.machineNo === mn.no && m.status === 'Stopped');
+                let att = attendance.find(a => a && a.date === dStr && (a.shift || 'Day') === sh && a.machineNo === mn.no);
+                let pend = pendingEntries.find(p => p && p.date === dStr && (p.shift || 'Day') === sh && p.machineNo === mn.no);
+                let cls = 'bg-amber-50 border-amber-300', statusTxt = '🟡 Entry Baki', detailTxt = mn.defaultType || 'Tap to Enter';
+                if (stopLog) { cls = 'bg-red-50 border-red-400'; statusTxt = '🔴 Band Hai'; detailTxt = stopLog.reason; }
+                else if (att) { let w = workers.find(x => x && x.id === att.workerId); cls = 'bg-emerald-50 border-emerald-400'; statusTxt = '🟢 Done'; detailTxt = `${w ? w.name : ''} • ${(att.qty||0).toLocaleString('en-IN')}`; }
+                else if (pend) { cls = 'bg-sky-50 border-sky-400'; statusTxt = '🔔 Approval Baki'; detailTxt = `${(pend.qty||0).toLocaleString('en-IN')} st`; }
+                return `<button type="button" onclick="onMachineCardTap('${mn.no.replace(/'/g,"\\'")}')" class="${cls} border-2 p-3.5 rounded-2xl text-left shadow-sm active:scale-[0.97] transition">
+                    <div class="flex justify-between items-center mb-1"><span class="font-black text-base text-slate-800">${mn.no}</span><span class="text-[10px] font-black">${statusTxt}</span></div>
+                    <div class="text-[11px] font-semibold text-slate-600 truncate">${detailTxt}</div>
+                </button>`;
+            }).join('');
+        }
+        function onMachineCardTap(machNo) {
+            let dStr = getWorkDate(), sh = getWorkShift();
+            let pend = pendingEntries.find(p => p && p.date === dStr && (p.shift || 'Day') === sh && p.machineNo === machNo);
+            if (pend) { openView('v_approvals'); return; }
+            let defW = getActiveWorkers().find(w => w.defaultMachineNo === machNo);
+            openQuickEntryModal(defW ? defW.id : '', machNo);
+        }
+
+        // 3. BAKI HAZIRI & 1-TAP ROLL CALL (FIXED STAFF 1-TAP, MACHINE STAFF MODAL)
+        function renderPendingRollCall() {
+            let box = document.getElementById('mgr_pending_rollcall'), dStr = getWorkDate(), sh = getWorkShift();
+            let doneIds = new Set(attendance.filter(a => a && a.date === dStr).map(a => a.workerId));
+            let pending = getActiveWorkers().filter(w => !doneIds.has(w.id));
+            if (!pending.length) { box.innerHTML = `<div class="bg-emerald-50 border border-emerald-300 p-6 rounded-2xl text-center text-sm font-black text-emerald-800">✅ ${dStr} ke sabhi Active Workers ki Haziri lag chuki hai!</div>`; return; }
+
+            let fixedList = pending.filter(w => !isWorkerMachineType(w));
+            let machList = pending.filter(w => isWorkerMachineType(w));
+            let html = '';
+
+            if (fixedList.length) {
+                html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-indigo-200 space-y-2.5">
+                    <div class="font-black text-sm text-indigo-900">⚡ Fixed Staff — 1-Tap Haziri (${fixedList.length} Baki)</div>
+                    ${fixedList.map(w => `<div class="p-2.5 rounded-xl bg-slate-50 border flex flex-wrap justify-between items-center gap-2">
+                        <div><span class="font-bold text-sm text-slate-800">${getWorkerLabel(w)}</span> <span class="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">${w.type}</span></div>
+                        <div class="flex gap-1.5">
+                            <button type="button" onclick="quickFixedSave('${w.id}','Full')" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">✅ Full</button>
+                            <button type="button" onclick="quickFixedSave('${w.id}','Half')" class="bg-amber-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold">🌗 Half</button>
+                            <button type="button" onclick="quickFixedSave('${w.id}','Absent')" class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">❌ Absent</button>
+                        </div>
+                    </div>`).join('')}
+                </div>`;
+            }
+            if (machList.length) {
+                html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-teal-200 space-y-2">
+                    <div class="font-black text-sm text-teal-900">🧵 Machine / Alter Workers (${machList.length} Baki — Touch karke Entry karein)</div>
+                    <div class="flex flex-wrap gap-2">${machList.map(w => `<button type="button" onclick="openQuickEntryModal('${w.id}','${w.defaultMachineNo||''}')" class="bg-teal-50 hover:bg-teal-600 hover:text-white border border-teal-300 px-3 py-2 rounded-xl text-xs font-bold transition">${getWorkerLabel(w)}${w.defaultMachineNo ? ' ('+w.defaultMachineNo+')' : ''}</button>`).join('')}</div>
+                </div>`;
+            }
+            box.innerHTML = html;
+        }
+        function quickFixedSave(wId, status) {
+            let note = '-';
+            if (status === 'Half' || status === 'Absent') {
+                let r = prompt(`${status} ka karan likhein (e.g. Bimar, Gaon Gaya, Urgent Kaam):`, 'Bimar');
+                if (r === null || !r.trim()) return;
+                note = r.trim();
+            }
+            let dStr = getWorkDate(), sh = getWorkShift();
+            safeCloudMutate(data => {
+                if (data.attendance.some(a => a && a.workerId === wId && a.date === dStr && (a.shift || 'Day') === sh)) return;
+                data.attendance.push({ id: 'A_' + Date.now(), workerId: wId, date: dStr, shift: sh, status, lotNo: '', mode: 'Normal', machineNo: '', machine: 'NONE', design: '-', designItems: [], frame: 0, qty: 0, customBonus: 0, note, finalBonus: 0, hasExtraMachine: false });
+            }, `✅ ${status} Haziri Saved!`);
+        }
+
+        // 4. QUICK ENTRY MODAL (REPEAT LAST DESIGN + TYPO SHIELD + AUTO MACHINE)
+        function openQuickEntryModal(wId = '', machNo = '') {
+            document.getElementById('qe_sub').innerText = `${getWorkDate()} • ${getWorkShift()} Shift`;
+            document.getElementById('qe_status').value = 'Full';
+            document.getElementById('qe_design').value = '';
+            document.getElementById('qe_frame').value = '';
+            document.getElementById('qe_qty').value = '';
+            document.getElementById('qe_note').value = '';
+            document.getElementById('qe_shared').checked = false;
+            document.getElementById('qe_w2_wrap').classList.add('hidden');
+            document.getElementById('qe_typo_warn').classList.add('hidden');
+            if (wId) document.getElementById('qe_worker').value = wId;
+            onQeWorkerChange();
+            if (machNo && Array.from(document.getElementById('qe_machno').options).some(o => o.value === machNo)) {
+                document.getElementById('qe_machno').value = machNo;
+                autoSelectMachineType('qe_machno', 'qe_machine');
+            }
+            document.getElementById('quickEntryModal').classList.add('active');
+        }
+        function onQeWorkerChange() {
+            let wId = document.getElementById('qe_worker').value, w = workers.find(x => x && x.id === wId);
+            document.getElementById('qe_mach_section').classList.toggle('hidden', !isWorkerMachineType(w));
+            applyWorkerDefaultMachine(wId, 'qe_machno', 'qe_machine');
+            let dStr = getWorkDate(), sh = getWorkShift();
+            let dup = attendance.some(a => a && a.workerId === wId && a.date === dStr && (a.shift || 'Day') === sh);
+            let dw = document.getElementById('qe_dup_warn');
+            if (dup) { dw.innerText = `⚠️ Alert: Is worker ki ${dStr} (${sh}) ki Haziri pehle se save hai!`; dw.classList.remove('hidden'); } else dw.classList.add('hidden');
+        }
+        function onQeStatusChange() {
+            let st = document.getElementById('qe_status').value, w = workers.find(x => x && x.id === document.getElementById('qe_worker').value);
+            document.getElementById('qe_mach_section').classList.toggle('hidden', st === 'Absent' || !isWorkerMachineType(w));
+        }
+        function repeatLastDesignForMachine() {
+            let mNo = document.getElementById('qe_machno').value;
+            let last = attendance.filter(a => a && a.machineNo === mNo && a.design && a.design !== '-').sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+            if (!last) { showToast('Is machine par koi purana design nahi mila.'); return; }
+            document.getElementById('qe_design').value = last.design;
+            if (last.lotNo && document.getElementById('qe_lot')) document.getElementById('qe_lot').value = last.lotNo;
+            showToast(`🔁 Design ${last.design} Repeat Ho Gaya!`);
+        }
+        function saveQuickEntry(e) {
+            e.preventDefault();
+            let dStr = getWorkDate(), sh = getWorkShift(), w1 = document.getElementById('qe_worker').value, st = document.getElementById('qe_status').value;
+            let note = (document.getElementById('qe_note').value || '').trim();
+            if ((st === 'Half' || st === 'Absent') && !note) { alert('Half Day ya Absent ke liye Note likhna zaroori hai!'); return; }
+            if (!note) note = '-';
+            let wObj = workers.find(x => x && x.id === w1), pMode = getWorkerProdMode(wObj), isM = (pMode === 'true' || pMode === 'optional') && st !== 'Absent';
+            let isShared = isM && document.getElementById('qe_shared').checked, modeId = isShared ? 'Shared50' : 'Normal', pmObj = getPaymentMode(modeId);
+            let mNo = isM ? (document.getElementById('qe_machno').value || '') : '', mach = isM ? (document.getElementById('qe_machine').value || 'NONE') : 'NONE';
+            let des = isM ? ((document.getElementById('qe_design').value || '').trim() || '-') : '-';
+            let qty = isM ? (parseFloat(document.getElementById('qe_qty').value) || 0) : 0, fr = isM ? (parseFloat(document.getElementById('qe_frame').value) || 0) : 0;
+            let lotNo = isM ? (document.getElementById('qe_lot').value || '') : '';
+            if (isM && pMode !== 'optional' && qty <= 0) { alert('Stitches / Hours dalein!'); return; }
+            if (isM && !isAlterMachine(mach, modeId) && (qty < 50000 || qty > 600000)) {
+                if (!confirm(`⚠️ Stitches ${qty.toLocaleString('en-IN')} sahi hain? Confirm karein.`)) return;
+            }
+            let bon = isM ? calcSilentBonus(pmObj, mach, des, qty, fr, dStr, st) : 0;
+            let w2 = isShared ? document.getElementById('qe_worker2').value : '';
+            let base = { id: 'A_' + Date.now(), date: dStr, shift: sh, status: st, lotNo, mode: modeId, machineNo: mNo, machine: mach, design: des, designItems: isM ? [{ design: des, qty, frame: fr }] : [], frame: fr, qty, customBonus: 0, note, hasExtraMachine: false, finalBonus: bon };
+            closeModal('quickEntryModal');
+            safeCloudMutate(data => {
+                if (isShared && w2 && w2 !== w1) data.attendance.push({ ...base, workerId: w1 }, { ...base, id: 'A_' + (Date.now() + 1), workerId: w2 });
+                else data.attendance.push({ ...base, workerId: w1 });
+            }, '✅ Haziri Save Ho Gayi!');
+        }
+
+        // 5. MAINTENANCE & HANDOVER & TODAY LIST
+        function saveMaintenance(e) {
+            e.preventDefault();
+            let obj = { id: 'MT_' + Date.now(), date: getWorkDate(), machineNo: document.getElementById('mt_machno').value, hrs: parseFloat(document.getElementById('mt_hrs').value) || 0, cost: 0, status: document.getElementById('mt_status').value, mechanic: (document.getElementById('mt_mech').value || '').trim() || '-', reason: (document.getElementById('mt_reason').value || '').trim() };
+            document.getElementById('mt_reason').value = ''; document.getElementById('mt_hrs').value = '';
+            safeCloudMutate(data => { data.maintenanceLogs.unshift(obj); }, '🔧 Machine Log Saved!');
+        }
+        function toggleMaint(id) { safeCloudMutate(data => { data.maintenanceLogs = data.maintenanceLogs.map(m => m.id === id ? { ...m, status: m.status === 'Stopped' ? 'Fixed' : 'Stopped' } : m); }, 'Status Updated!'); }
+        function renderMaintList() {
+            let box = document.getElementById('mgr_maint_list');
+            if (!maintenanceLogs.length) { box.innerHTML = '<div class="bg-white p-5 rounded-xl text-center text-xs text-slate-400 border">Koi maintenance record nahi hai.</div>'; return; }
+            box.innerHTML = maintenanceLogs.slice(0, 30).map(m => `<div class="bg-white p-3.5 rounded-xl border-l-4 ${m.status==='Stopped'?'border-red-500':'border-emerald-500'} shadow-sm flex justify-between items-center gap-2 text-xs">
+                <div><span class="bg-teal-700 text-white px-2 py-0.5 rounded font-bold mr-1">${m.machineNo}</span><span class="text-slate-500 font-semibold">${m.date}</span><div class="font-bold text-slate-800 mt-1">${m.reason}</div><div class="text-[11px] text-slate-500">Band: ${m.hrs||0}h • Part/Mech: ${m.mechanic||'-'}</div></div>
+                <button type="button" onclick="toggleMaint('${m.id}')" class="px-2.5 py-1.5 rounded-lg font-bold text-white shrink-0 ${m.status==='Stopped'?'bg-red-600':'bg-emerald-600'}">${m.status==='Stopped'?'🔴 Band':'🟢 Chalu'}</button>
+            </div>`).join('');
+        }
+        function saveHandover(e) {
+            e.preventDefault();
+            let obj = { id: 'HO_' + Date.now(), date: getWorkDate(), shift: document.getElementById('ho_shift').value, machineNo: document.getElementById('ho_machno').value, design: (document.getElementById('ho_design').value || '').trim() || '-', remFrames: parseFloat(document.getElementById('ho_rem').value) || 0, note: (document.getElementById('ho_note').value || '').trim() };
+            document.getElementById('ho_note').value = ''; document.getElementById('ho_rem').value = '';
+            safeCloudMutate(data => { data.handoverNotes.unshift(obj); }, '🔁 Handover Note Saved!');
+        }
+        function renderHandoverList() {
+            let box = document.getElementById('mgr_handover_list');
+            if (!handoverNotes.length) { box.innerHTML = '<div class="bg-white p-5 rounded-xl text-center text-xs text-slate-400 border">Koi shift handover note nahi hai.</div>'; return; }
+            box.innerHTML = handoverNotes.slice(0, 30).map(h => `<div class="bg-white p-3.5 rounded-xl border border-sky-200 shadow-sm text-xs">
+                <div class="flex justify-between"><span class="font-black text-teal-800">${h.machineNo} <span class="bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded ml-1">${h.shift}</span></span><span class="text-slate-400">${h.date}</span></div>
+                <div class="mt-1 font-semibold">Design: <b>${h.design}</b> • Baki Frame: <b class="text-amber-700">${h.remFrames}</b></div>
+                <div class="mt-1 text-sky-900">📌 ${h.note}</div>
+            </div>`).join('');
+        }
+        function renderTodayList() {
+            let box = document.getElementById('mgr_today_list'), dStr = getWorkDate(), q = (document.getElementById('today_search')?.value || '').toLowerCase();
+            let list = attendance.filter(a => a && a.date === dStr).filter(a => {
+                if (!q) return true;
+                let w = workers.find(x => x && x.id === a.workerId);
+                return (w && (w.name.toLowerCase().includes(q) || getWorkerCode(w).toLowerCase().includes(q))) || (a.machineNo || '').toLowerCase().includes(q) || (a.design || '').toLowerCase().includes(q);
+            });
+            if (!list.length) { box.innerHTML = `<div class="bg-white p-6 rounded-xl text-center text-xs text-slate-400 border">${dStr} ko koi saved entry nahi mili.</div>`; return; }
+            box.innerHTML = list.map(a => {
+                let w = workers.find(x => x && x.id === a.workerId), isM = a.machine && a.machine !== 'NONE';
+                return `<div class="bg-white p-3 rounded-xl border shadow-sm text-xs flex justify-between items-center gap-2">
+                    <div>
+                        <div class="font-black text-slate-800">${w ? getWorkerLabel(w) : 'Unknown'} <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${a.shift==='Night'?'bg-indigo-900 text-yellow-300':'bg-amber-100 text-amber-800'}">${a.shift||'Day'}</span></div>
+                        <div class="text-slate-600 mt-0.5">${!isM ? 'Fixed Staff' : `<b>${a.machineNo||'-'}</b> • ${a.design||'-'} • <b class="text-emerald-700">${(a.qty||0).toLocaleString('en-IN')}</b> (${a.frame||0} fr)`}</div>
+                        ${a.note && a.note !== '-' ? `<div class="text-red-600 font-bold mt-0.5">📝 ${a.note}</div>` : ''}
+                    </div>
+                    <span class="px-2 py-1 rounded-lg font-black shrink-0 ${a.status==='Absent'?'bg-red-100 text-red-700':(a.status==='Half'?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800')}">${a.status}</span>
+                </div>`;
+            }).join('');
+        }
+        function sendOwnerDailyWhatsApp() {
+            let dStr = getWorkDate(), dayAtt = attendance.filter(a => a && a.date === dStr);
+            let pres = dayAtt.filter(a => a.status !== 'Absent').length, abs = dayAtt.filter(a => a.status === 'Absent').length;
+            let daySt = 0, nightSt = 0, fr = 0;
+            dayAtt.forEach(a => {
+                if (a.machine && a.machine !== 'NONE' && !isAlterMachine(a.machine, a.mode)) { if ((a.shift||'Day')==='Night') nightSt += (a.qty||0); else daySt += (a.qty||0); fr += (a.frame||0); }
+                if (a.hasExtraMachine && a.extraMachine && !isAlterMachine(a.extraMachine, a.extraMode)) { if ((a.shift||'Day')==='Night') nightSt += (a.extraQty||0); else daySt += (a.extraQty||0); fr += (a.extraFrame||0); }
+            });
+            let stops = maintenanceLogs.filter(m => m && m.date === dStr).map(m => `${m.machineNo}: ${m.reason}`).join('; ') || 'Sab machine chalu';
+            let msg = `*Mahi and Devansh co. — Daily Report*\nDate: *${dStr}*\n\n👷 Present: *${pres}* | Absent: *${abs}*\n☀️ Day Stitches: *${daySt.toLocaleString('en-IN')}*\n🌙 Night Stitches: *${nightSt.toLocaleString('en-IN')}*\n🧵 Total Stitches: *${(daySt+nightSt).toLocaleString('en-IN')}*\n🖼️ Total Frames: *${fr}*\n🔧 Machine Status: ${stops}`;
+            let ph = (ownerWa || '').replace(/\D/g, ''); if (ph.length === 10) ph = '91' + ph;
+            window.open(ph ? `https://wa.me/${ph}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        // ====== WORKER STITCH ENTRY MODE (WITH HD AI DISPLAY SCANNER) ======
+        function addWeDesignRow(d = '', f = '', q = '') {
+            let row = document.createElement('div'); row.className = 'we-des-row grid grid-cols-12 gap-1.5 items-center';
+            row.innerHTML = `<input type="text" list="base_designs_list" value="${d}" placeholder="Design" class="wed-name col-span-5 border p-2 rounded-lg bg-white text-xs font-bold"><input type="number" value="${f}" placeholder="Frame" class="wed-frame col-span-3 border p-2 rounded-lg bg-white text-xs font-bold text-center"><input type="number" value="${q}" placeholder="Stitches" oninput="syncWeTotalQty()" class="wed-qty col-span-3 border p-2 rounded-lg bg-white text-xs font-bold"><button type="button" onclick="this.closest('.we-des-row').remove(); syncWeTotalQty();" class="col-span-1 text-red-500 font-bold">&times;</button>`;
+            document.getElementById('we_design_rows').appendChild(row);
+        }
+        function syncWeTotalQty() { let s = 0; document.querySelectorAll('#we_design_rows .wed-qty').forEach(i => s += (parseFloat(i.value) || 0)); if (s > 0) document.getElementById('we_qty').value = s; }
+        function resetWeDesignRows(items = []) { let c = document.getElementById('we_design_rows'); c.innerHTML = ''; if (items.length) items.forEach(it => addWeDesignRow(it.design||'', it.frame||'', it.qty||'')); else addWeDesignRow(); }
+        function onWeLotSelect(lotNo) { let l = lots.find(x => x && x.lotNo === lotNo); if (!l) return; let f = document.querySelector('#we_design_rows .wed-name'); if (f && !f.value) f.value = l.designNo; }
+        function checkWorkerDupWarning() {
+            let wId = document.getElementById('we_worker')?.value, d = document.getElementById('we_date')?.value, sh = document.getElementById('we_shift')?.value, box = document.getElementById('we_dup_warn');
+            if (!wId || !d || !box) return;
+            let dup = attendance.some(a => a && a.workerId === wId && a.date === d && (a.shift||'Day') === sh) || pendingEntries.some(p => p && p.workerId === wId && p.date === d && (p.shift||'Day') === sh);
+            box.innerText = '⚠️ Is Date aur Shift ki entry pehle se maujood hai!'; box.classList.toggle('hidden', !dup);
+        }
+        function openWorkerEntryMode() {
+            document.getElementById('login_screen').style.display = 'none';
+            document.getElementById('worker_entry_screen').classList.remove('hidden');
+            document.getElementById('we_date').valueAsDate = new Date();
+            document.getElementById('we_shift').value = getAutoShift();
+            document.getElementById('we_photo_thumb').value = '';
+            document.getElementById('we_photo_preview').classList.add('hidden');
+            resetWeDesignRows();
+            let mw = getActiveWorkers().filter(w => isWorkerMachineType(w));
+            document.getElementById('we_worker').innerHTML = mw.map(w => `<option value="${w.id}">${getWorkerLabel(w)}</option>`).join('') || '<option value="">Sync karein</option>';
+            if (mw.length) applyWorkerDefaultMachine(mw[0].id, 'we_machno', 'we_machine');
+            checkWorkerDupWarning();
+        }
+        function closeWorkerEntryMode() { document.getElementById('worker_entry_screen').classList.add('hidden'); checkLogin(); }
+        function submitWorkerPendingEntry(e) {
+            e.preventDefault();
+            let wId = document.getElementById('we_worker').value, date = document.getElementById('we_date').value, shift = document.getElementById('we_shift').value, qty = parseFloat(document.getElementById('we_qty').value) || 0;
+            if (!wId || qty <= 0) { alert('Worker aur Stitches sahi dalein!'); return; }
+            let items = [];
+            document.querySelectorAll('#we_design_rows .we-des-row').forEach(r => { let dn = r.querySelector('.wed-name').value.trim(), fr = parseFloat(r.querySelector('.wed-frame').value)||0, q = parseFloat(r.querySelector('.wed-qty').value)||0; if (dn||fr||q) items.push({ design: dn||'-', frame: fr, qty: q }); });
+            let totFr = items.reduce((s, i) => s + i.frame, 0), desStr = items.map(i => i.design).filter(x => x !== '-').join(', ') || '-';
+            let hasEx = document.getElementById('we_has_extra').checked, exQty = hasEx ? (parseFloat(document.getElementById('we_ex_qty').value)||0) : 0;
+            let entry = {
+                id: 'P_' + Date.now(), date, shift, workerId: wId, lotNo: document.getElementById('we_lot_sel').value || '',
+                machineNo: document.getElementById('we_machno').value || '', machine: document.getElementById('we_machine').value || '',
+                design: desStr, designItems: items, qty, frame: totFr, photoThumb: document.getElementById('we_photo_thumb').value || '',
+                hasExtraMachine: hasEx, extraMachineNo: hasEx ? document.getElementById('we_ex_machno').value : '', extraMachine: hasEx ? document.getElementById('we_ex_machine').value : '',
+                extraDesign: hasEx ? (document.getElementById('we_ex_design').value.trim() || '-') : '-', extraFrame: hasEx ? (parseFloat(document.getElementById('we_ex_frame').value)||0) : 0, extraQty: exQty,
+                note: (document.getElementById('we_note').value || '').trim() || '-',
+                submittedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+            };
+            let hoNote = (document.getElementById('we_ho_note').value || '').trim(), hoRem = parseFloat(document.getElementById('we_ho_rem').value) || 0;
+            safeCloudMutate(data => {
+                data.pendingEntries.push(entry);
+                if (hoNote || hoRem > 0) data.handoverNotes.unshift({ id: 'HO_' + Date.now(), date, shift: shift === 'Day' ? 'Day → Night' : 'Night → Day', machineNo: entry.machineNo, design: desStr, remFrames: hoRem, note: hoNote || 'Next shift handover' });
+            }, '✅ Entry Manager ko Approval ke liye bhej di gayi!');
+            document.getElementById('we_qty').value = ''; document.getElementById('we_note').value = ''; document.getElementById('we_photo_thumb').value = ''; document.getElementById('we_photo_preview').classList.add('hidden');
+            resetWeDesignRows();
+        }
+        async function scanMachineDisplay(e, isExtra = false) {
+            let file = e.target.files[0]; if (!file) return;
+            if (!isCloudConfigured()) { alert('Pehle Google Sheet Link set karein!'); e.target.value = ''; return; }
+            let btn = document.getElementById(isExtra ? 'scan_ex_btn_text' : 'scan_btn_text'), msg = document.getElementById('scan_status_msg');
+            if (btn) btn.innerText = '⏳ Padh Raha Hai...';
+            const cleanNum = v => { let s = String(v ?? '').replace(/[^\d.]/g, ''); return s ? parseFloat(s) : 0; };
+            try {
+                let { fullB64, thumb } = await new Promise((res, rej) => {
+                    let fr = new FileReader();
+                    fr.onload = ev => {
+                        let img = new Image();
+                        img.onload = () => {
+                            let c1 = document.createElement('canvas'), s1 = img.width > 1600 ? 1600/img.width : 1; c1.width = Math.round(img.width*s1); c1.height = Math.round(img.height*s1); c1.getContext('2d').drawImage(img,0,0,c1.width,c1.height);
+                            let c2 = document.createElement('canvas'), s2 = img.width > 950 ? 950/img.width : 1; c2.width = Math.round(img.width*s2); c2.height = Math.round(img.height*s2); c2.getContext('2d').drawImage(img,0,0,c2.width,c2.height);
+                            res({ fullB64: c1.toDataURL('image/jpeg', 0.92).split(',')[1], thumb: c2.toDataURL('image/jpeg', 0.82) });
+                        };
+                        img.onerror = rej; img.src = ev.target.result;
+                    };
+                    fr.onerror = rej; fr.readAsDataURL(file);
+                });
+                if (!isExtra && thumb) { document.getElementById('we_photo_thumb').value = thumb; let pv = document.getElementById('we_photo_preview'); pv.src = thumb; pv.classList.remove('hidden'); }
+                let resp = await fetch(getScriptUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'scan_display', imageBase64: fullB64 }) });
+                let result = await resp.json();
+                if (result.status === 'ok' && result.data) {
+                    let d = result.data, items = Array.isArray(d.items) ? d.items.map(it => ({ design: String(it.design||'').trim(), frame: cleanNum(it.frame)||'', qty: cleanNum(it.qty)||'' })).filter(x => x.design||x.frame||x.qty) : [];
+                    let totSt = cleanNum(d.stitches) || items.reduce((s, i) => s + (parseFloat(i.qty)||0), 0);
+                    let totFr = cleanNum(d.frame) || items.reduce((s, i) => s + (parseFloat(i.frame)||0), 0);
+                    if (isExtra) { if (totSt) document.getElementById('we_ex_qty').value = totSt; if (totFr) document.getElementById('we_ex_frame').value = totFr; if (items.length) document.getElementById('we_ex_design').value = items.map(i=>i.design).join(', '); }
+                    else { if (items.length) resetWeDesignRows(items); else resetWeDesignRows([{ design: d.design||'', frame: totFr||'', qty: totSt||'' }]); if (totSt) document.getElementById('we_qty').value = totSt; if (msg) msg.innerHTML = `<span class="text-emerald-700 font-bold">✅ Scan Done! Stitches: ${totSt}</span>`; }
+                    showToast('✅ Display Scan Ho Gaya!');
+                } else throw new Error(result.message || 'Number nahi mila');
+            } catch (err) {
+                if (!isExtra && msg) msg.innerHTML = `<span class="text-red-600 font-bold">❌ Scan fail (Photo proof save ho gaya hai, number manually dalein)</span>`;
+            } finally {
+                if (btn) btn.innerText = isExtra ? '📷 Extra Display Scan Karein' : '📷 Machine Display Scan Karein';
+                e.target.value = '';
+            }
+        }
+
+        function showToast(m) { let t = document.getElementById('toast'); document.getElementById('toastMsg').innerText = m; t.classList.remove('opacity-0'); setTimeout(() => t.classList.add('opacity-0'), 2800); }
+
+        function initManagerApp() {
+            try { let cache = JSON.parse(localStorage.getItem('mgr_cache')); if (cache) applyCloudData(cache); } catch(e) {}
+            document.getElementById('work_date').valueAsDate = new Date();
+            document.getElementById('work_shift').value = getAutoShift();
+            refreshSelectors();
+            checkLogin();
+            renderCurrentView();
+            syncFromSheet(false);
+        }
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncFromSheet(false); });
+        initManagerApp();
+    </script>
+</body>
+</html>
