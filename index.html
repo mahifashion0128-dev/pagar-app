@@ -3,9 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manager App — Mahi and Devansh co.</title>
-    <link rel="icon" type="image/png" sizes="192x192" href="icon.png?v=3">
-    <link rel="apple-touch-icon" href="icon.png?v=3">
+    <title>MD Manager — Mahi and Devansh co.</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="icon.png">
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1e1b4b">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -21,7 +23,7 @@
     <!-- LOGIN SCREEN (MANAGER + WORKER ENTRY ONLY — ZERO SALARY ACCESS) -->
     <div id="login_screen" class="fixed inset-0 bg-indigo-950 z-[999] flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 text-center border border-indigo-200 my-auto">
-            <img src="logo.png?v=3" onerror="this.style.display='none'" class="w-36 h-auto mx-auto mb-3 object-contain" alt="Logo">
+            <img src="logo.png" onerror="this.style.display='none'" class="w-36 h-auto mx-auto mb-3 object-contain" alt="Logo">
             <h1 class="text-xl font-black text-indigo-950">Mahi and Devansh co.</h1>
             <p class="text-xs font-bold text-amber-600 mb-4">Floor Manager Mini App</p>
 
@@ -40,7 +42,10 @@
                 <button type="button" onclick="openWorkerEntryMode()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl shadow transition text-sm">
                     <i class="fa-solid fa-helmet-safety mr-1"></i> Machine Worker Stitch Entry
                 </button>
-                <button type="button" onclick="setCloudLinkPrompt()" class="text-[11px] font-bold text-indigo-600 underline">
+                <button type="button" id="login_install_btn" onclick="triggerPwaInstall()" class="hidden w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl shadow transition text-xs">
+                    <i class="fa-solid fa-download mr-1"></i> Phone Mein App Install Karein
+                </button>
+                <button type="button" onclick="setCloudLinkPrompt()" class="text-[11px] font-bold text-indigo-600 underline block mx-auto">
                     ⚙️ Google Sheet Sync Link Set Karein
                 </button>
                 <div id="login_sync_lbl" class="text-[10px] font-bold text-slate-400">Checking Sheet...</div>
@@ -140,15 +145,19 @@
 
     <!-- TOP STICKY HEADER -->
     <header class="sticky top-0 z-40 bg-indigo-950 text-white px-3.5 py-3 shadow-md">
-        <div class="max-w-5xl mx-auto flex justify-between items-center gap-2">
-            <div class="flex items-center gap-2.5 min-w-0" onclick="openView('v_home')">
-                <img src="icon.png?v=3" onerror="this.style.display='none'" class="w-8 h-8 rounded-lg shadow object-cover shrink-0" alt="Icon">
+        <div class="w-full flex justify-between items-center gap-2">
+            <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="openView('v_home')">
+                <img src="icon.png" onerror="this.style.display='none'" class="w-8 h-8 rounded-lg shadow object-cover shrink-0" alt="Icon">
                 <div class="min-w-0">
                     <div class="font-black text-sm md:text-base truncate leading-tight">Mahi & Devansh — Manager</div>
                     <div class="text-[10px] text-amber-300 font-bold" id="hdr_date_shift">Floor Operations</div>
                 </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
+                <button id="hdr_install_btn" onclick="triggerPwaInstall()" class="hidden bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">
+                    <i class="fa-solid fa-download mr-1"></i> Install
+                </button>
+                <button onclick="setCloudLinkPrompt()" class="bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2 py-1.5 rounded-lg text-xs" title="Sync Link"><i class="fa-solid fa-link"></i></button>
                 <button onclick="syncFromSheet(true)" class="bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1">
                     <i class="fa-solid fa-rotate"></i> <span id="sync_lbl">Sync</span>
                 </button>
@@ -157,7 +166,7 @@
         </div>
     </header>
 
-    <main class="max-w-5xl mx-auto p-3 md:p-5 space-y-4">
+    <main class="w-full p-3 md:px-6 md:py-4 space-y-4">
 
         <!-- DATE & SHIFT QUICK BAR -->
         <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
@@ -179,10 +188,9 @@
         </div>
 
         <!-- ========================================================= -->
-        <!-- VIEW 1: MANAGER HOME (5 BADE TILES + LIVE SUMMARY)        -->
+        <!-- VIEW 1: MANAGER HOME (BADE TILES + LIVE SUMMARY)          -->
         <!-- ========================================================= -->
         <section id="v_home" class="view-sec active space-y-4">
-            <!-- Today Quick Stats -->
             <div class="bg-gradient-to-r from-indigo-900 to-indigo-700 text-white p-4 rounded-2xl shadow-md">
                 <div class="flex justify-between items-center mb-3">
                     <div class="text-xs font-bold text-indigo-200 uppercase tracking-wider">Aaj Ka Live Floor Status</div>
@@ -195,7 +203,6 @@
                 </div>
             </div>
 
-            <!-- 5 BADE COLORFUL ACTION TILES -->
             <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
                 <button type="button" onclick="openView('v_approvals')" class="bg-white hover:bg-amber-50 p-4 rounded-2xl shadow-sm border-2 border-amber-200 text-left relative transition active:scale-[0.98]">
                     <span id="tile_app_badge" class="hidden absolute top-3 right-3 bg-red-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full shadow">0</span>
@@ -239,9 +246,7 @@
             </div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- VIEW 2: APPROVALS (BIG HD PHOTO + 1-CLICK APPROVE)        -->
-        <!-- ========================================================= -->
+        <!-- VIEW 2: APPROVALS -->
         <section id="v_approvals" class="view-sec space-y-3">
             <div class="flex justify-between items-center">
                 <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -251,21 +256,17 @@
             <div id="mgr_approvals_list" class="space-y-3"></div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- VIEW 3: LIVE MACHINE GRID (M-1 TO M-13 WALK-AROUND MODE)  -->
-        <!-- ========================================================= -->
+        <!-- VIEW 3: LIVE MACHINE GRID -->
         <section id="v_machines" class="view-sec space-y-3">
             <div class="flex justify-between items-center">
                 <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
                 <h2 class="font-black text-base text-teal-900">🏭 Machine Grid (Tap to Enter)</h2>
                 <span class="text-[10px] font-bold text-slate-500">🟢Done 🟡Baki 🔴Band</span>
             </div>
-            <div id="mgr_machine_grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+            <div id="mgr_machine_grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- VIEW 4: BAKI HAZIRI & 1-TAP ROLL CALL                     -->
-        <!-- ========================================================= -->
+        <!-- VIEW 4: BAKI HAZIRI & 1-TAP ROLL CALL -->
         <section id="v_haziri" class="view-sec space-y-4">
             <div class="flex justify-between items-center">
                 <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -275,9 +276,7 @@
             <div id="mgr_pending_rollcall" class="space-y-4"></div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- VIEW 5: MACHINE BAND / MAINTENANCE LOG                    -->
-        <!-- ========================================================= -->
+        <!-- VIEW 5: MACHINE BAND / MAINTENANCE LOG -->
         <section id="v_maint" class="view-sec space-y-4">
             <div class="flex justify-between items-center">
                 <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -310,9 +309,7 @@
             <div id="mgr_maint_list" class="space-y-2.5"></div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- VIEW 6: SHIFT HANDOVER NOTES                              -->
-        <!-- ========================================================= -->
+        <!-- VIEW 6: SHIFT HANDOVER NOTES -->
         <section id="v_handover" class="view-sec space-y-4">
             <div class="flex justify-between items-center">
                 <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -343,9 +340,7 @@
             <div id="mgr_handover_list" class="space-y-2.5"></div>
         </section>
 
-        <!-- ========================================================= -->
-        <!-- VIEW 7: AAJ KA KAAM & NOTES (NO SALARY / NO BONUS)        -->
-        <!-- ========================================================= -->
+        <!-- VIEW 7: AAJ KA KAAM & NOTES -->
         <section id="v_today" class="view-sec space-y-3">
             <div class="flex flex-wrap justify-between items-center gap-2">
                 <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -357,7 +352,7 @@
 
     </main>
 
-    <!-- QUICK MACHINE STITCH ENTRY MODAL (SIMPLE + REPEAT LAST + TYPO SHIELD + MIC) -->
+    <!-- QUICK MACHINE STITCH ENTRY MODAL -->
     <div id="quickEntryModal" class="modal fixed inset-0 bg-black bg-opacity-60 z-[120] items-center justify-center p-3">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
             <div class="bg-teal-700 text-white p-4 flex justify-between items-center shrink-0">
@@ -491,14 +486,34 @@
     <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full shadow-xl opacity-0 z-[200] text-xs font-bold"><span id="toastMsg">Saved!</span></div>
 
     <script>
-        // APNA GOOGLE APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN:
-        const DEFAULT_SCRIPT_URL = 'MERA_COPIED_URL_YAHAN_PASTE_KAREIN';
+        // SECURITY: URL code mein khali hai — App kholkar 1 baar phone mein save karein
+        const DEFAULT_SCRIPT_URL = '';
 
+        let deferredPrompt = null;
         let cloudSnapshot = null, currentView = 'v_home';
         let managerPassword = String(localStorage.getItem('karkhana_managerPass') || '5678').trim();
         let ownerWa = localStorage.getItem('karkhana_ownerWa') || '';
         let alterRule = { rate: 120, minHrs: 0 };
         let paymentModes = [], machineNumbers = [], workerTypes = [], workers = [], lots = [], designs = [], machineRules = [], attendance = [], pendingEntries = [], handoverNotes = [], maintenanceLogs = [];
+
+        // ====== PWA INSTALL BUTTON HANDLER ======
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('login_install_btn')?.classList.remove('hidden');
+            document.getElementById('hdr_install_btn')?.classList.remove('hidden');
+        });
+        async function triggerPwaInstall() {
+            if (!deferredPrompt) {
+                alert('Chrome ke upar 3 dots (⋮) par tap karke "Install app" ya "Add to Home screen" chunein.');
+                return;
+            }
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            document.getElementById('login_install_btn')?.classList.add('hidden');
+            document.getElementById('hdr_install_btn')?.classList.add('hidden');
+        }
 
         function getScriptUrl() { let s = (localStorage.getItem('karkhana_scriptUrl') || '').trim(); return (s && s.startsWith('https://script.google.com/')) ? s : DEFAULT_SCRIPT_URL; }
         function isCloudConfigured() { let u = getScriptUrl(); return u && u.startsWith('https://script.google.com/'); }
@@ -536,6 +551,7 @@
             if (r && r.unitType === 'alter') return true;
             return modeId && getPaymentMode(modeId).bonusType === 'alter';
         }
+
         // Silent background bonus calculator so Owner Sheet gets exact bonus (NEVER SHOWN TO MANAGER)
         function calcSilentBonus(pmObj, machine, designCode, qty, frame, dateStr, status, designItems = null) {
             if (status === 'Absent') return 0;
@@ -750,7 +766,6 @@
             document.getElementById('hdr_date_shift').innerText = `${dStr} • ${sh} Shift`;
             document.getElementById('home_shift_pill').innerText = sh === 'Night' ? '🌙 Night Shift' : '☀️ Day Shift';
 
-            // Update Badges & KPIs
             let actW = getActiveWorkers();
             let dayAtt = attendance.filter(a => a && a.date === dStr);
             let presentC = dayAtt.filter(a => a.status !== 'Absent').length;
@@ -787,7 +802,7 @@
             if (currentView === 'v_today') renderTodayList();
         }
 
-        // 1. APPROVALS VIEW (DIRECT BIG HD PHOTO + 1-CLICK APPROVE, NO SALARY)
+        // 1. APPROVALS VIEW
         function renderApprovals() {
             let box = document.getElementById('mgr_approvals_list');
             if (!pendingEntries.length) { box.innerHTML = '<div class="bg-white p-8 rounded-2xl text-center text-sm text-slate-400 border">🎉 Koi pending approval baki nahi hai!</div>'; return; }
@@ -874,7 +889,7 @@
             safeCloudMutate(data => { data.pendingEntries = data.pendingEntries.filter(x => x && x.id !== id); }, '❌ Entry Reject Ho Gayi!');
         }
 
-        // 2. LIVE MACHINE GRID (M-1 TO M-13)
+        // 2. LIVE MACHINE GRID
         function renderMachineGrid() {
             let box = document.getElementById('mgr_machine_grid'), dStr = getWorkDate(), sh = getWorkShift();
             if (!machineNumbers.length) { box.innerHTML = '<div class="col-span-full bg-white p-6 rounded-xl text-center text-xs text-slate-400">Admin app mein Machine Numbers add karein.</div>'; return; }
@@ -900,9 +915,9 @@
             openQuickEntryModal(defW ? defW.id : '', machNo);
         }
 
-        // 3. BAKI HAZIRI & 1-TAP ROLL CALL (FIXED STAFF 1-TAP, MACHINE STAFF MODAL)
+        // 3. BAKI HAZIRI & 1-TAP ROLL CALL
         function renderPendingRollCall() {
-            let box = document.getElementById('mgr_pending_rollcall'), dStr = getWorkDate(), sh = getWorkShift();
+            let box = document.getElementById('mgr_pending_rollcall'), dStr = getWorkDate();
             let doneIds = new Set(attendance.filter(a => a && a.date === dStr).map(a => a.workerId));
             let pending = getActiveWorkers().filter(w => !doneIds.has(w.id));
             if (!pending.length) { box.innerHTML = `<div class="bg-emerald-50 border border-emerald-300 p-6 rounded-2xl text-center text-sm font-black text-emerald-800">✅ ${dStr} ke sabhi Active Workers ki Haziri lag chuki hai!</div>`; return; }
@@ -946,7 +961,7 @@
             }, `✅ ${status} Haziri Saved!`);
         }
 
-        // 4. QUICK ENTRY MODAL (REPEAT LAST DESIGN + TYPO SHIELD + AUTO MACHINE)
+        // 4. QUICK ENTRY MODAL
         function openQuickEntryModal(wId = '', machNo = '') {
             document.getElementById('qe_sub').innerText = `${getWorkDate()} • ${getWorkShift()} Shift`;
             document.getElementById('qe_status').value = 'Full';
@@ -1012,7 +1027,7 @@
             }, '✅ Haziri Save Ho Gayi!');
         }
 
-        // 5. MAINTENANCE & HANDOVER & TODAY LIST
+        // 5. MAINTENANCE, HANDOVER & TODAY LIST
         function saveMaintenance(e) {
             e.preventDefault();
             let obj = { id: 'MT_' + Date.now(), date: getWorkDate(), machineNo: document.getElementById('mt_machno').value, hrs: parseFloat(document.getElementById('mt_hrs').value) || 0, cost: 0, status: document.getElementById('mt_status').value, mechanic: (document.getElementById('mt_mech').value || '').trim() || '-', reason: (document.getElementById('mt_reason').value || '').trim() };
@@ -1182,6 +1197,9 @@
             syncFromSheet(false);
         }
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncFromSheet(false); });
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
         initManagerApp();
     </script>
 </body>
