@@ -48,7 +48,7 @@
                 <button type="button" onclick="setCloudLinkPrompt()" class="text-[11px] font-bold text-indigo-600 underline block mx-auto">
                     ⚙️ Google Sheet Sync Link Set Karein
                 </button>
-                <div id="login_sync_lbl" class="text-[10px] font-bold text-slate-400">Checking Sheet...</div>
+                <div id="login_sync_lbl" class="text-[11px] font-bold text-slate-500">Checking Sheet...</div>
             </div>
         </div>
     </div>
@@ -61,7 +61,10 @@
                     <h2 class="font-black text-lg">Mahi and Devansh co.</h2>
                     <p class="text-xs text-teal-100">Machine Worker Stitch Entry (Approval ke liye)</p>
                 </div>
-                <button type="button" onclick="closeWorkerEntryMode()" class="bg-teal-900 px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="syncFromSheet(true)" class="bg-teal-800 px-2.5 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate"></i></button>
+                    <button type="button" onclick="closeWorkerEntryMode()" class="bg-teal-950 px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button>
+                </div>
             </div>
             <form id="worker_only_form" onsubmit="submitWorkerPendingEntry(event)" class="p-4 space-y-3">
                 <input type="hidden" id="we_photo_thumb">
@@ -157,7 +160,7 @@
                 <button id="hdr_install_btn" onclick="triggerPwaInstall()" class="hidden bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">
                     <i class="fa-solid fa-download mr-1"></i> Install
                 </button>
-                <button onclick="setCloudLinkPrompt()" class="bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2 py-1.5 rounded-lg text-xs" title="Sync Link"><i class="fa-solid fa-link"></i></button>
+                <button onclick="setCloudLinkPrompt()" class="bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2 py-1.5 rounded-lg text-xs" title="Sync Link Set Karein"><i class="fa-solid fa-link"></i></button>
                 <button onclick="syncFromSheet(true)" class="bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1">
                     <i class="fa-solid fa-rotate"></i> <span id="sync_lbl">Sync</span>
                 </button>
@@ -187,19 +190,29 @@
             </div>
         </div>
 
-        <!-- ========================================================= -->
-        <!-- VIEW 1: MANAGER HOME (BADE TILES + LIVE SUMMARY)          -->
-        <!-- ========================================================= -->
+        <!-- VIEW 1: MANAGER HOME -->
         <section id="v_home" class="view-sec active space-y-4">
             <div class="bg-gradient-to-r from-indigo-900 to-indigo-700 text-white p-4 rounded-2xl shadow-md">
-                <div class="flex justify-between items-center mb-3">
-                    <div class="text-xs font-bold text-indigo-200 uppercase tracking-wider">Aaj Ka Live Floor Status</div>
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                    <div>
+                        <div class="text-xs font-bold text-indigo-200 uppercase tracking-wider">Aaj Ka Live Floor Status</div>
+                        <div id="home_sync_counts" class="text-[11px] text-emerald-300 font-bold mt-0.5">Loading Workers & Machines...</div>
+                    </div>
                     <span id="home_shift_pill" class="bg-white/20 px-2.5 py-0.5 rounded-full text-xs font-bold">☀️ Day</span>
                 </div>
                 <div class="grid grid-cols-3 gap-2 bg-white/10 p-3 rounded-xl text-center">
                     <div><div class="text-[10px] text-indigo-200">Haziri (Present)</div><div id="kpi_present" class="text-xl font-black">0 / 0</div></div>
                     <div><div class="text-[10px] text-indigo-200">Total Stitches</div><div id="kpi_stitches" class="text-xl font-black">0</div></div>
                     <div><div class="text-[10px] text-indigo-200">Total Frames</div><div id="kpi_frames" class="text-xl font-black">0</div></div>
+                </div>
+            </div>
+
+            <!-- WARNING BANNER IF 0 WORKERS / 0 MACHINES -->
+            <div id="empty_data_alert" class="hidden bg-amber-50 border-2 border-amber-400 p-3.5 rounded-2xl text-xs text-amber-950 flex flex-wrap justify-between items-center gap-2">
+                <div><b>⚠️ Workers ya Machines load nahi hui hain!</b> Admin App → Master Settings → Security & Sync se ek baar <b>Upload</b> karein, phir yahan <b>Sync</b> dabayein.</div>
+                <div class="flex gap-2">
+                    <button type="button" onclick="setCloudLinkPrompt()" class="bg-amber-600 text-white px-3 py-1.5 rounded-lg font-bold">🔗 Link Check</button>
+                    <button type="button" onclick="syncFromSheet(true)" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg font-bold">🔄 Sync Now</button>
                 </div>
             </div>
 
@@ -484,8 +497,7 @@
 
     <datalist id="base_designs_list"></datalist>
     <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full shadow-xl opacity-0 z-[200] text-xs font-bold"><span id="toastMsg">Saved!</span></div>
-
-    <script>
+<script>
         // SECURITY: URL code mein khali hai — App kholkar 1 baar phone mein save karein
         const DEFAULT_SCRIPT_URL = '';
 
@@ -515,27 +527,53 @@
             document.getElementById('hdr_install_btn')?.classList.add('hidden');
         }
 
-        function getScriptUrl() { let s = (localStorage.getItem('karkhana_scriptUrl') || '').trim(); return (s && s.startsWith('https://script.google.com/')) ? s : DEFAULT_SCRIPT_URL; }
-        function isCloudConfigured() { let u = getScriptUrl(); return u && u.startsWith('https://script.google.com/'); }
+        function getScriptUrl() {
+            let s = (localStorage.getItem('karkhana_scriptUrl') || '').trim();
+            return (s && s.startsWith('https://script.google.com/')) ? s : DEFAULT_SCRIPT_URL;
+        }
+        function isCloudConfigured() {
+            let u = getScriptUrl();
+            return !!(u && u.startsWith('https://script.google.com/'));
+        }
         function setCloudLinkPrompt() {
             let cur = isCloudConfigured() ? getScriptUrl() : '';
             let u = prompt('Google Apps Script Web App URL paste karein:', cur);
-            if (u && u.trim().startsWith('https://script.google.com/')) {
-                localStorage.setItem('karkhana_scriptUrl', u.trim());
+            if (u === null) return;
+            u = u.replace(/\s+/g, '').trim();
+            if (u.startsWith('https://script.google.com/')) {
+                localStorage.setItem('karkhana_scriptUrl', u);
                 showToast('Link Saved! Syncing...');
                 syncFromSheet(true);
-            } else if (u !== null) alert('Sahi Google Apps Script URL dalein!');
+            } else {
+                alert('Sahi Google Apps Script Web App URL (https://script.google.com/...) dalein!');
+            }
         }
-        function setSyncText(txt) {
+        function setSyncText(txt, loginDetail = null) {
             let a = document.getElementById('sync_lbl'), b = document.getElementById('login_sync_lbl');
-            if (a) a.innerText = txt; if (b) b.innerText = txt;
+            if (a) a.innerText = txt;
+            if (b) b.innerText = loginDetail || txt;
         }
+
+        // ====== HELPERS ======
         function getAutoShift() { let h = new Date().getHours(); return (h >= 7 && h < 19) ? 'Day' : 'Night'; }
         function getDaysInMonth(ym) { if (!ym) return 30; let p = ym.split('-'); return new Date(p[0], p[1], 0).getDate(); }
-        function getWorkerCode(w) { return (w && w.code) ? w.code : (w ? w.id : '-'); }
-        function getWorkerLabel(w) { return w ? `[${getWorkerCode(w)}] ${w.name}` : 'Unknown'; }
-        function getActiveWorkers() { return workers.filter(w => w && w.isActive !== false).sort((a, b) => getWorkerCode(a).localeCompare(getWorkerCode(b), undefined, { numeric: true })); }
-        function getWorkerProdMode(w) { if (!w) return 'false'; let c = workerTypes.find(t => t && t.name === w.type); if (!c) return 'false'; return c.prodMode || (c.hasProduction ? 'true' : 'false'); }
+        function getWorkerCode(w) { return (w && w.code) ? String(w.code) : (w && w.id ? String(w.id) : '-'); }
+        function getWorkerLabel(w) { return w ? `[${getWorkerCode(w)}] ${w.name || 'Worker'}` : 'Unknown'; }
+        function isWorkerActive(w) { return !!(w && w.isActive !== false && w.isActive !== 'false'); }
+        function getActiveWorkers() {
+            return workers.filter(isWorkerActive).sort((a, b) => getWorkerCode(a).localeCompare(getWorkerCode(b), undefined, { numeric: true, sensitivity: 'base' }));
+        }
+        function getWorkerProdMode(w) {
+            if (!w) return 'false';
+            let c = workerTypes.find(t => t && t.name === w.type);
+            if (!c) {
+                let low = String(w.type || '').toLowerCase();
+                if (low.includes('machine')) return 'true';
+                if (low.includes('alter')) return 'optional';
+                return 'false';
+            }
+            return c.prodMode || (c.hasProduction ? 'true' : 'false');
+        }
         function isWorkerMachineType(w) { let m = getWorkerProdMode(w); return m === 'true' || m === 'optional'; }
         function getPaymentMode(id) {
             let found = paymentModes.find(p => p && p.id === id);
@@ -549,7 +587,7 @@
             if (name === 'ALTER') return true;
             let r = machineRules.find(x => x && x.name === name);
             if (r && r.unitType === 'alter') return true;
-            return modeId && getPaymentMode(modeId).bonusType === 'alter';
+            return !!(modeId && getPaymentMode(modeId).bonusType === 'alter');
         }
 
         // Silent background bonus calculator so Owner Sheet gets exact bonus (NEVER SHOWN TO MANAGER)
@@ -560,18 +598,24 @@
             if (isAlt) {
                 if ((qty || 0) > 0) {
                     if (rule) {
-                        if (rule.rateMode === 'slabs' && rule.rateSlabs?.length) rule.rateSlabs.forEach(s => { let f = parseFloat(s.from)||0, t = (s.to && parseFloat(s.to)>0) ? parseFloat(s.to) : Infinity, r = parseFloat(s.rate)||0; if (qty > f && t > f && r > 0) baseAuto += (Math.min(qty, t) - f) * r; });
-                        else if (qty > (rule.min || 0)) baseAuto += (qty - (rule.min || 0)) * (rule.rate || 0);
-                        if (rule.mLim1 > 0 && qty >= rule.mLim1) baseAuto += rule.mBon1; if (rule.mLim2 > 0 && qty >= rule.mLim2) baseAuto += rule.mBon2; if (rule.mLim3 > 0 && qty >= rule.mLim3) baseAuto += rule.mBon3;
+                        if (rule.rateMode === 'slabs' && Array.isArray(rule.rateSlabs) && rule.rateSlabs.length) {
+                            rule.rateSlabs.forEach(s => { let f = parseFloat(s.from)||0, t = (s.to && parseFloat(s.to)>0) ? parseFloat(s.to) : Infinity, r = parseFloat(s.rate)||0; if (qty > f && t > f && r > 0) baseAuto += (Math.min(qty, t) - f) * r; });
+                        } else if (qty > (rule.min || 0)) baseAuto += (qty - (rule.min || 0)) * (rule.rate || 0);
+                        if (rule.mLim1 > 0 && qty >= rule.mLim1) baseAuto += rule.mBon1;
+                        if (rule.mLim2 > 0 && qty >= rule.mLim2) baseAuto += rule.mBon2;
+                        if (rule.mLim3 > 0 && qty >= rule.mLim3) baseAuto += rule.mBon3;
                     } else baseAuto = Math.max(0, qty - (alterRule.minHrs || 0)) * (alterRule.rate || 120);
                 }
             } else if (pmObj.bonusType === 'fixPagar') {
                 if (rule && rule.fixSal > 0) { baseAuto = rule.fixSal / getDaysInMonth(dateStr.substring(0, 7)); if (status === 'Half') baseAuto /= 2; }
             } else if (pmObj.bonusType === 'stitch') {
                 if (rule) {
-                    if (rule.rateMode === 'slabs' && rule.rateSlabs?.length) rule.rateSlabs.forEach(s => { let f = parseFloat(s.from)||0, t = (s.to && parseFloat(s.to)>0) ? parseFloat(s.to) : Infinity, r = parseFloat(s.rate)||0; if (qty > f && t > f && r > 0) baseAuto += ((Math.min(qty, t) - f) / 1000) * r; });
-                    else if (qty > (rule.min || 0)) baseAuto += ((qty - (rule.min || 0)) / 1000) * (rule.rate || 0);
-                    if (rule.mLim1 > 0 && qty >= rule.mLim1) baseAuto += rule.mBon1; if (rule.mLim2 > 0 && qty >= rule.mLim2) baseAuto += rule.mBon2; if (rule.mLim3 > 0 && qty >= rule.mLim3) baseAuto += rule.mBon3;
+                    if (rule.rateMode === 'slabs' && Array.isArray(rule.rateSlabs) && rule.rateSlabs.length) {
+                        rule.rateSlabs.forEach(s => { let f = parseFloat(s.from)||0, t = (s.to && parseFloat(s.to)>0) ? parseFloat(s.to) : Infinity, r = parseFloat(s.rate)||0; if (qty > f && t > f && r > 0) baseAuto += ((Math.min(qty, t) - f) / 1000) * r; });
+                    } else if (qty > (rule.min || 0)) baseAuto += ((qty - (rule.min || 0)) / 1000) * (rule.rate || 0);
+                    if (rule.mLim1 > 0 && qty >= rule.mLim1) baseAuto += rule.mBon1;
+                    if (rule.mLim2 > 0 && qty >= rule.mLim2) baseAuto += rule.mBon2;
+                    if (rule.mLim3 > 0 && qty >= rule.mLim3) baseAuto += rule.mBon3;
                 }
                 let items = (Array.isArray(designItems) && designItems.length) ? designItems : [{ design: designCode, qty, frame }];
                 items.forEach(it => {
@@ -586,58 +630,112 @@
             return (baseAuto * (pmObj.bonusMult ?? 1)) + (parseFloat(pmObj.flatBonus) || 0);
         }
 
-        // ====== SAFE CLOUD SYNC (NEVER OVERWRITES OWNER'S WORKERS / SALARY / UPAD) ======
+        // ====== SAFE DATA PARSER & CACHE (ZERO QUOTA CRASH FIX) ======
+        function extractCloudPayload(raw) {
+            if (!raw) return null;
+            let obj = raw;
+            if (typeof obj === 'string') { try { obj = JSON.parse(obj); } catch(e) { return null; } }
+            if (obj && obj.data !== undefined) {
+                let d = obj.data;
+                if (typeof d === 'string') { try { d = JSON.parse(d); } catch(e) { return null; } }
+                return (d && typeof d === 'object') ? d : null;
+            }
+            if (obj && (Array.isArray(obj.workers) || Array.isArray(obj.machineNumbers) || Array.isArray(obj.attendance))) return obj;
+            return null;
+        }
+
         function applyCloudData(d) {
-            if (!d) return;
+            if (!d || typeof d !== 'object') return;
             cloudSnapshot = d;
-            if (d.managerPassword) { managerPassword = String(d.managerPassword).trim(); localStorage.setItem('karkhana_managerPass', managerPassword); }
-            if (d.ownerWa !== undefined) { ownerWa = String(d.ownerWa); localStorage.setItem('karkhana_ownerWa', ownerWa); }
-            if (d.alterRule) alterRule = { ...alterRule, ...d.alterRule };
-            if (Array.isArray(d.paymentModes)) paymentModes = d.paymentModes;
-            if (Array.isArray(d.machineNumbers)) machineNumbers = d.machineNumbers;
-            if (Array.isArray(d.workerTypes)) workerTypes = d.workerTypes;
-            if (Array.isArray(d.workers)) workers = d.workers;
-            if (Array.isArray(d.lots)) lots = d.lots;
-            if (Array.isArray(d.designs)) designs = d.designs;
-            if (Array.isArray(d.machineRules)) machineRules = d.machineRules;
-            if (Array.isArray(d.attendance)) attendance = d.attendance;
-            if (Array.isArray(d.pendingEntries)) pendingEntries = d.pendingEntries;
-            if (Array.isArray(d.handoverNotes)) handoverNotes = d.handoverNotes;
-            if (Array.isArray(d.maintenanceLogs)) maintenanceLogs = d.maintenanceLogs;
-            localStorage.setItem('mgr_cache', JSON.stringify(d));
+            if (d.managerPassword !== undefined && String(d.managerPassword).trim() !== '') {
+                managerPassword = String(d.managerPassword).trim();
+                try { localStorage.setItem('karkhana_managerPass', managerPassword); } catch(e) {}
+            }
+            if (d.ownerWa !== undefined) {
+                ownerWa = String(d.ownerWa);
+                try { localStorage.setItem('karkhana_ownerWa', ownerWa); } catch(e) {}
+            }
+            if (d.alterRule && typeof d.alterRule === 'object') alterRule = { ...alterRule, ...d.alterRule };
+            else if (d.alterRate !== undefined && !isNaN(parseFloat(d.alterRate))) alterRule.rate = parseFloat(d.alterRate);
+
+            if (Array.isArray(d.paymentModes)) paymentModes = d.paymentModes.filter(Boolean);
+            if (Array.isArray(d.machineNumbers)) {
+                machineNumbers = d.machineNumbers.filter(Boolean).map((m, i) => (typeof m === 'string') ? { id: 'MN_' + i, no: m, defaultType: '' } : { ...m, no: String(m.no || '').trim() }).filter(m => m.no);
+            }
+            if (Array.isArray(d.workerTypes)) {
+                workerTypes = d.workerTypes.filter(Boolean).map((t, i) => (typeof t === 'string') ? { id: 'C_' + i, name: t, hasProduction: t === 'Machine Worker' || t === 'Alter', prodMode: t === 'Alter' ? 'optional' : (t === 'Machine Worker' ? 'true' : 'false') } : t);
+            }
+            if (Array.isArray(d.workers)) {
+                workers = d.workers.filter(Boolean).map((w, i) => ({ ...w, code: w.code || ('W' + String(i + 1).padStart(2, '0')), isActive: (w.isActive !== false && w.isActive !== 'false') }));
+            }
+            if (Array.isArray(d.lots)) lots = d.lots.filter(Boolean);
+            if (Array.isArray(d.designs)) designs = d.designs.filter(Boolean);
+            if (Array.isArray(d.machineRules)) machineRules = d.machineRules.filter(Boolean);
+            if (Array.isArray(d.attendance)) attendance = d.attendance.filter(Boolean);
+            if (Array.isArray(d.pendingEntries)) pendingEntries = d.pendingEntries.filter(Boolean);
+            if (Array.isArray(d.handoverNotes)) handoverNotes = d.handoverNotes.filter(Boolean);
+            if (Array.isArray(d.maintenanceLogs)) maintenanceLogs = d.maintenanceLogs.filter(Boolean);
+
+            // Light local cache (strip heavy photoThumbs so localStorage NEVER throws QuotaExceededError)
+            try {
+                let lightCopy = {
+                    ...d,
+                    pendingEntries: (Array.isArray(d.pendingEntries) ? d.pendingEntries : []).map(p => p ? { ...p, photoThumb: '' } : p)
+                };
+                localStorage.setItem('mgr_cache', JSON.stringify(lightCopy));
+            } catch(e) {
+                try { localStorage.removeItem('mgr_cache'); } catch(_) {}
+            }
         }
 
         async function syncFromSheet(showNotify = false) {
-            if (!isCloudConfigured()) { setSyncText('Set Link'); return; }
-            setSyncText('Syncing...');
+            if (!isCloudConfigured()) {
+                setSyncText('Set Link', '⚠️ Link Set Nahi Hai — Upar button se paste karein');
+                renderCurrentView();
+                if (showNotify) setCloudLinkPrompt();
+                return;
+            }
+            setSyncText('Syncing...', '⏳ Google Sheet se data aa raha hai...');
             try {
-                let res = await fetch(getScriptUrl() + '?t=' + Date.now());
+                let url = getScriptUrl();
+                let sep = url.includes('?') ? '&' : '?';
+                let res = await fetch(url + sep + 't=' + Date.now(), { cache: 'no-store', redirect: 'follow' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
                 let json = await res.json();
-                if (json.status === 'ok' && json.data) {
-                    applyCloudData(json.data);
-                    refreshSelectors();
+
+                if (json && json.status === 'empty') {
+                    setSyncText('⚠️ Empty', '⚠️ Sheet Khali Hai — Pehle Admin App se Upload karein');
                     renderCurrentView();
-                    setSyncText('🟢 Live');
-                    if (showNotify) showToast('✅ Fresh Data Synced!');
-                } else setSyncText('🟢 Ready');
+                    if (showNotify) showToast('⚠️ Sheet khali hai! Admin App se Upload karein.');
+                    return;
+                }
+                let payload = extractCloudPayload(json);
+                if (!payload) throw new Error(json?.message || 'Invalid Sheet response');
+
+                applyCloudData(payload);
+                refreshSelectors();
+                renderCurrentView();
+                let actCount = getActiveWorkers().length, mcCount = machineNumbers.length;
+                setSyncText('🟢 Live', `🟢 Connected • ${actCount} Workers • ${mcCount} Machines`);
+                if (showNotify) showToast(`✅ Synced! (${actCount} Workers, ${mcCount} M/C)`);
             } catch (e) {
-                setSyncText('🔴 Offline');
-                if (showNotify) showToast('Internet / Sheet error!');
+                setSyncText('🔴 Offline', '🔴 Sheet se connect nahi ho paya — Internet ya Link check karein');
+                renderCurrentView();
+                if (showNotify) showToast('🔴 Sync error! Internet ya Script URL check karein.');
             }
         }
 
         async function safeCloudMutate(mutatorFn, successMsg) {
+            if (!isCloudConfigured()) { alert('Pehle Google Sheet Sync Link set karein!'); return; }
             setSyncText('Saving...');
             try {
-                let baseObj = cloudSnapshot ? JSON.parse(JSON.stringify(cloudSnapshot)) : {};
-                if (isCloudConfigured()) {
-                    let res = await fetch(getScriptUrl() + '?t=' + Date.now());
-                    let json = await res.json();
-                    if (json.status === 'ok' && json.data) {
-                        baseObj = json.data;
-                        applyCloudData(baseObj);
-                    }
-                }
+                let url = getScriptUrl(), sep = url.includes('?') ? '&' : '?';
+                let res = await fetch(url + sep + 't=' + Date.now(), { cache: 'no-store', redirect: 'follow' });
+                if (!res.ok) throw new Error('Fetch failed');
+                let json = await res.json();
+                let baseObj = extractCloudPayload(json) || (cloudSnapshot ? JSON.parse(JSON.stringify(cloudSnapshot)) : null);
+                if (!baseObj) throw new Error('Sheet data load nahi hua — Save rok diya gaya taaki data safe rahe.');
+
                 baseObj.attendance = Array.isArray(baseObj.attendance) ? baseObj.attendance : [];
                 baseObj.pendingEntries = Array.isArray(baseObj.pendingEntries) ? baseObj.pendingEntries : [];
                 baseObj.handoverNotes = Array.isArray(baseObj.handoverNotes) ? baseObj.handoverNotes : [];
@@ -645,21 +743,19 @@
 
                 mutatorFn(baseObj);
                 baseObj.updatedAt = new Date().toISOString();
+
+                let saveRes = await fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(baseObj) });
+                let saveJson = await saveRes.json();
+                if (saveJson.status !== 'ok') throw new Error(saveJson.message || 'Save failed');
+
                 applyCloudData(baseObj);
-
-                if (isCloudConfigured()) {
-                    let saveRes = await fetch(getScriptUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(baseObj) });
-                    let saveJson = await saveRes.json();
-                    if (saveJson.status !== 'ok') throw new Error('Save failed');
-                    setSyncText('🟢 Saved');
-                } else setSyncText('Local');
-
                 refreshSelectors();
                 renderCurrentView();
+                setSyncText('🟢 Live', `🟢 Saved • ${getActiveWorkers().length} Workers • ${machineNumbers.length} Machines`);
                 if (successMsg) showToast(successMsg);
             } catch (err) {
                 setSyncText('🔴 Err');
-                showToast('Save error! Internet check karke dubara try karein.');
+                showToast('❌ Save fail: ' + (err?.message || 'Internet check karein'));
             }
         }
 
@@ -678,7 +774,9 @@
                 document.getElementById('mgr_pass_inp').value = '';
                 document.getElementById('login_err').classList.add('hidden');
                 document.getElementById('login_screen').style.display = 'none';
+                refreshSelectors();
                 renderCurrentView();
+                if (!workers.length || !machineNumbers.length) syncFromSheet(false);
                 showToast('👔 Manager Panel Open!');
             } else {
                 document.getElementById('login_err').classList.remove('hidden');
@@ -695,6 +793,7 @@
             let el = document.getElementById(vId); if (el) el.classList.add('active');
             document.querySelectorAll('.bnav-btn').forEach(b => { b.classList.remove('text-indigo-700'); b.classList.add('text-slate-500'); });
             let nb = document.getElementById('bnav_' + vId); if (nb) { nb.classList.remove('text-slate-500'); nb.classList.add('text-indigo-700'); }
+            refreshSelectors();
             renderCurrentView();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -707,8 +806,8 @@
         function setWorkToday() { document.getElementById('work_date').valueAsDate = new Date(); document.getElementById('work_shift').value = getAutoShift(); renderCurrentView(); }
 
         // ====== SELECTORS & VOICE / CHIPS HELPERS ======
-        function getMachNoOpts() { return machineNumbers.map(m => `<option value="${m.no}">${m.no}${m.defaultType?' ('+m.defaultType+')':''}</option>`).join('') || '<option value="-">-</option>'; }
-        function getMachTypeOpts() { return machineRules.map(m => `<option value="${m.name}">${m.unitType==='alter'?'⏱️ ':''}${m.name}</option>`).join(''); }
+        function getMachNoOpts() { return machineNumbers.length ? machineNumbers.map(m => `<option value="${m.no}">${m.no}${m.defaultType ? ' (' + m.defaultType + ')' : ''}</option>`).join('') : '<option value="-">-- Sync Machines --</option>'; }
+        function getMachTypeOpts() { return machineRules.length ? machineRules.map(m => `<option value="${m.name}">${m.unitType === 'alter' ? '⏱️ ' : ''}${m.name}</option>`).join('') : '<option value="NONE">-- Sync Rules --</option>'; }
         function autoSelectMachineType(noId, typeId) {
             let noEl = document.getElementById(noId), tyEl = document.getElementById(typeId); if (!noEl || !tyEl) return;
             let mn = machineNumbers.find(m => m && m.no === noEl.value);
@@ -727,26 +826,37 @@
             if (t && def.machine && Array.from(t.options).some(o => o.value === def.machine)) t.value = def.machine;
         }
         function refreshSelectors() {
-            let actW = getActiveWorkers(), wHtml = actW.map(w => `<option value="${w.id}">[${getWorkerCode(w)}] ${w.name} (${w.type})</option>`).join('');
-            ['qe_worker', 'qe_worker2'].forEach(id => { let el = document.getElementById(id); if (el) el.innerHTML = wHtml; });
+            let actW = getActiveWorkers();
+            let wHtml = actW.length ? actW.map(w => `<option value="${w.id}">[${getWorkerCode(w)}] ${w.name} (${w.type || 'Staff'})</option>`).join('') : '<option value="">-- Sync karein --</option>';
+            ['qe_worker', 'qe_worker2'].forEach(id => { let el = document.getElementById(id); if (el) { let prev = el.value; el.innerHTML = wHtml; if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev; } });
+
             let mnHtml = getMachNoOpts(), mtHtml = getMachTypeOpts();
-            ['mt_machno', 'ho_machno', 'qe_machno', 'ea_machno', 'we_machno', 'we_ex_machno'].forEach(id => { let el = document.getElementById(id); if (el) el.innerHTML = mnHtml; });
-            ['qe_machine', 'ea_machine', 'we_machine', 'we_ex_machine'].forEach(id => { let el = document.getElementById(id); if (el) el.innerHTML = mtHtml; });
+            ['mt_machno', 'ho_machno', 'qe_machno', 'ea_machno', 'we_machno', 'we_ex_machno'].forEach(id => { let el = document.getElementById(id); if (el) { let prev = el.value; el.innerHTML = mnHtml; if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev; } });
+            ['qe_machine', 'ea_machine', 'we_machine', 'we_ex_machine'].forEach(id => { let el = document.getElementById(id); if (el) { let prev = el.value; el.innerHTML = mtHtml; if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev; } });
+
             let lotHtml = '<option value="">-- Lot (Optional) --</option>' + lots.filter(l => l && l.status !== 'Completed').map(l => `<option value="${l.lotNo}">${l.lotNo} (${l.designNo})</option>`).join('');
             ['qe_lot', 'we_lot_sel'].forEach(id => { let el = document.getElementById(id); if (el) el.innerHTML = lotHtml; });
+
             let dl = document.getElementById('base_designs_list');
             if (dl) dl.innerHTML = [...new Set(designs.filter(d => d && d.code).map(d => d.code))].map(c => `<option value="${c}">`).join('');
+
+            // Also keep Worker Entry dropdown updated if open
+            let weW = document.getElementById('we_worker');
+            if (weW) {
+                let mw = actW.filter(w => isWorkerMachineType(w));
+                let useList = mw.length ? mw : actW;
+                let prev = weW.value;
+                weW.innerHTML = useList.length ? useList.map(w => `<option value="${w.id}">${getWorkerLabel(w)}</option>`).join('') : '<option value="">Sync karein</option>';
+                if (prev && Array.from(weW.options).some(o => o.value === prev)) weW.value = prev;
+            }
         }
-        function appendChip(inputId, text) {
-            let el = document.getElementById(inputId); if (!el) return;
-            el.value = el.value.trim() ? (el.value.trim() + ', ' + text) : text;
-        }
+        function appendChip(inputId, text) { let el = document.getElementById(inputId); if (!el) return; el.value = el.value.trim() ? (el.value.trim() + ', ' + text) : text; }
         function startVoice(inputId) {
             let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SR) { showToast('Is browser mein Mic support nahi hai.'); return; }
             let rec = new SR(); rec.lang = 'hi-IN'; rec.interimResults = false;
             showToast('🎤 Boliye...');
-            rec.onresult = ev => { let txt = ev.results[0][0].transcript; appendChip(inputId, txt); showToast('✅ Likh diya!'); };
+            rec.onresult = ev => { appendChip(inputId, ev.results[0][0].transcript); showToast('✅ Likh diya!'); };
             rec.onerror = () => showToast('Mic sun nahi paya, dobara try karein.');
             rec.start();
         }
@@ -767,6 +877,11 @@
             document.getElementById('home_shift_pill').innerText = sh === 'Night' ? '🌙 Night Shift' : '☀️ Day Shift';
 
             let actW = getActiveWorkers();
+            let hc = document.getElementById('home_sync_counts');
+            if (hc) hc.innerText = `Active Workers: ${actW.length} • Machines: ${machineNumbers.length}`;
+            let emptyAlert = document.getElementById('empty_data_alert');
+            if (emptyAlert) emptyAlert.classList.toggle('hidden', actW.length > 0 && machineNumbers.length > 0);
+
             let dayAtt = attendance.filter(a => a && a.date === dStr);
             let presentC = dayAtt.filter(a => a.status !== 'Absent').length;
             let totSt = 0, totFr = 0;
@@ -837,6 +952,7 @@
         }
         function openEditApproval(id) {
             let p = pendingEntries.find(x => x && x.id === id); if (!p) return;
+            refreshSelectors();
             document.getElementById('ea_id').value = p.id;
             document.getElementById('ea_date').value = p.date;
             document.getElementById('ea_shift').value = p.shift || 'Day';
@@ -849,19 +965,30 @@
             let pw = document.getElementById('ea_photo_wrap');
             if (p.photoThumb) { document.getElementById('ea_photo_img').src = p.photoThumb; pw.classList.remove('hidden'); } else pw.classList.add('hidden');
             let ew = document.getElementById('ea_extra_wrap');
-            if (p.hasExtraMachine) { ew.classList.remove('hidden'); document.getElementById('ea_ex_machno').value = p.extraMachineNo || ''; document.getElementById('ea_ex_qty').value = p.extraQty || 0; document.getElementById('ea_ex_frame').value = p.extraFrame || 0; } else ew.classList.add('hidden');
+            if (p.hasExtraMachine) {
+                ew.classList.remove('hidden');
+                document.getElementById('ea_ex_machno').value = p.extraMachineNo || '';
+                document.getElementById('ea_ex_qty').value = p.extraQty || 0;
+                document.getElementById('ea_ex_frame').value = p.extraFrame || 0;
+            } else ew.classList.add('hidden');
             checkTypoShield('ea_qty', 'ea_machine', 'ea_typo_warn');
             document.getElementById('editApprovalModal').classList.add('active');
         }
         function saveAndApprovePending(e) {
             e.preventDefault();
             let id = document.getElementById('ea_id').value;
+            let pCur = pendingEntries.find(x => x && x.id === id);
             let upd = {
                 date: document.getElementById('ea_date').value, shift: document.getElementById('ea_shift').value,
                 machineNo: document.getElementById('ea_machno').value, machine: document.getElementById('ea_machine').value,
                 design: document.getElementById('ea_design').value.trim() || '-', qty: parseFloat(document.getElementById('ea_qty').value) || 0,
                 frame: parseFloat(document.getElementById('ea_frame').value) || 0, note: document.getElementById('ea_note').value.trim() || '-'
             };
+            if (pCur && pCur.hasExtraMachine) {
+                upd.extraMachineNo = document.getElementById('ea_ex_machno').value.trim();
+                upd.extraQty = parseFloat(document.getElementById('ea_ex_qty').value) || 0;
+                upd.extraFrame = parseFloat(document.getElementById('ea_ex_frame').value) || 0;
+            }
             closeModal('editApprovalModal');
             approvePending(id, upd);
         }
@@ -892,7 +1019,10 @@
         // 2. LIVE MACHINE GRID
         function renderMachineGrid() {
             let box = document.getElementById('mgr_machine_grid'), dStr = getWorkDate(), sh = getWorkShift();
-            if (!machineNumbers.length) { box.innerHTML = '<div class="col-span-full bg-white p-6 rounded-xl text-center text-xs text-slate-400">Admin app mein Machine Numbers add karein.</div>'; return; }
+            if (!machineNumbers.length) {
+                box.innerHTML = `<div class="col-span-full bg-white p-6 rounded-2xl text-center text-xs text-slate-600 border space-y-2"><div>Koi Machine Number nahi mila (0 Machines).</div><div class="text-slate-400">Admin App → Master Settings → Security & Sync se <b>Upload</b> karein, phir yahan Sync dabayein.</div><button type="button" onclick="syncFromSheet(true)" class="bg-indigo-600 text-white px-4 py-2 rounded-lg font-bold">🔄 Sync Now</button></div>`;
+                return;
+            }
             box.innerHTML = machineNumbers.map(mn => {
                 let stopLog = maintenanceLogs.find(m => m && m.machineNo === mn.no && m.status === 'Stopped');
                 let att = attendance.find(a => a && a.date === dStr && (a.shift || 'Day') === sh && a.machineNo === mn.no);
@@ -918,9 +1048,14 @@
         // 3. BAKI HAZIRI & 1-TAP ROLL CALL
         function renderPendingRollCall() {
             let box = document.getElementById('mgr_pending_rollcall'), dStr = getWorkDate();
+            let actW = getActiveWorkers();
+            if (!actW.length) {
+                box.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-600 border space-y-2"><div>Koi Active Worker nahi mila (0 Workers).</div><button type="button" onclick="syncFromSheet(true)" class="bg-indigo-600 text-white px-4 py-2 rounded-lg font-bold">🔄 Sync Now</button></div>`;
+                return;
+            }
             let doneIds = new Set(attendance.filter(a => a && a.date === dStr).map(a => a.workerId));
-            let pending = getActiveWorkers().filter(w => !doneIds.has(w.id));
-            if (!pending.length) { box.innerHTML = `<div class="bg-emerald-50 border border-emerald-300 p-6 rounded-2xl text-center text-sm font-black text-emerald-800">✅ ${dStr} ke sabhi Active Workers ki Haziri lag chuki hai!</div>`; return; }
+            let pending = actW.filter(w => !doneIds.has(w.id));
+            if (!pending.length) { box.innerHTML = `<div class="bg-emerald-50 border border-emerald-300 p-6 rounded-2xl text-center text-sm font-black text-emerald-800">✅ ${dStr} ke sabhi ${actW.length} Active Workers ki Haziri lag chuki hai!</div>`; return; }
 
             let fixedList = pending.filter(w => !isWorkerMachineType(w));
             let machList = pending.filter(w => isWorkerMachineType(w));
@@ -930,7 +1065,7 @@
                 html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-indigo-200 space-y-2.5">
                     <div class="font-black text-sm text-indigo-900">⚡ Fixed Staff — 1-Tap Haziri (${fixedList.length} Baki)</div>
                     ${fixedList.map(w => `<div class="p-2.5 rounded-xl bg-slate-50 border flex flex-wrap justify-between items-center gap-2">
-                        <div><span class="font-bold text-sm text-slate-800">${getWorkerLabel(w)}</span> <span class="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">${w.type}</span></div>
+                        <div><span class="font-bold text-sm text-slate-800">${getWorkerLabel(w)}</span> <span class="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">${w.type || 'Staff'}</span></div>
                         <div class="flex gap-1.5">
                             <button type="button" onclick="quickFixedSave('${w.id}','Full')" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">✅ Full</button>
                             <button type="button" onclick="quickFixedSave('${w.id}','Half')" class="bg-amber-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold">🌗 Half</button>
@@ -942,7 +1077,7 @@
             if (machList.length) {
                 html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-teal-200 space-y-2">
                     <div class="font-black text-sm text-teal-900">🧵 Machine / Alter Workers (${machList.length} Baki — Touch karke Entry karein)</div>
-                    <div class="flex flex-wrap gap-2">${machList.map(w => `<button type="button" onclick="openQuickEntryModal('${w.id}','${w.defaultMachineNo||''}')" class="bg-teal-50 hover:bg-teal-600 hover:text-white border border-teal-300 px-3 py-2 rounded-xl text-xs font-bold transition">${getWorkerLabel(w)}${w.defaultMachineNo ? ' ('+w.defaultMachineNo+')' : ''}</button>`).join('')}</div>
+                    <div class="flex flex-wrap gap-2">${machList.map(w => `<button type="button" onclick="openQuickEntryModal('${w.id}','${(w.defaultMachineNo||'').replace(/'/g,"\\'")}')" class="bg-teal-50 hover:bg-teal-600 hover:text-white border border-teal-300 px-3 py-2 rounded-xl text-xs font-bold transition">${getWorkerLabel(w)}${w.defaultMachineNo ? ' ('+w.defaultMachineNo+')' : ''}</button>`).join('')}</div>
                 </div>`;
             }
             box.innerHTML = html;
@@ -963,6 +1098,7 @@
 
         // 4. QUICK ENTRY MODAL
         function openQuickEntryModal(wId = '', machNo = '') {
+            refreshSelectors();
             document.getElementById('qe_sub').innerText = `${getWorkDate()} • ${getWorkShift()} Shift`;
             document.getElementById('qe_status').value = 'Full';
             document.getElementById('qe_design').value = '';
@@ -972,7 +1108,7 @@
             document.getElementById('qe_shared').checked = false;
             document.getElementById('qe_w2_wrap').classList.add('hidden');
             document.getElementById('qe_typo_warn').classList.add('hidden');
-            if (wId) document.getElementById('qe_worker').value = wId;
+            if (wId && Array.from(document.getElementById('qe_worker').options).some(o => o.value === wId)) document.getElementById('qe_worker').value = wId;
             onQeWorkerChange();
             if (machNo && Array.from(document.getElementById('qe_machno').options).some(o => o.value === machNo)) {
                 document.getElementById('qe_machno').value = machNo;
@@ -1004,6 +1140,7 @@
         function saveQuickEntry(e) {
             e.preventDefault();
             let dStr = getWorkDate(), sh = getWorkShift(), w1 = document.getElementById('qe_worker').value, st = document.getElementById('qe_status').value;
+            if (!w1) { alert('Pehle Worker select karein!'); return; }
             let note = (document.getElementById('qe_note').value || '').trim();
             if ((st === 'Half' || st === 'Absent') && !note) { alert('Half Day ya Absent ke liye Note likhna zaroori hai!'); return; }
             if (!note) note = '-';
@@ -1014,7 +1151,7 @@
             let qty = isM ? (parseFloat(document.getElementById('qe_qty').value) || 0) : 0, fr = isM ? (parseFloat(document.getElementById('qe_frame').value) || 0) : 0;
             let lotNo = isM ? (document.getElementById('qe_lot').value || '') : '';
             if (isM && pMode !== 'optional' && qty <= 0) { alert('Stitches / Hours dalein!'); return; }
-            if (isM && !isAlterMachine(mach, modeId) && (qty < 50000 || qty > 600000)) {
+            if (isM && !isAlterMachine(mach, modeId) && qty > 0 && (qty < 50000 || qty > 600000)) {
                 if (!confirm(`⚠️ Stitches ${qty.toLocaleString('en-IN')} sahi hain? Confirm karein.`)) return;
             }
             let bon = isM ? calcSilentBonus(pmObj, mach, des, qty, fr, dStr, st) : 0;
@@ -1063,7 +1200,7 @@
             let list = attendance.filter(a => a && a.date === dStr).filter(a => {
                 if (!q) return true;
                 let w = workers.find(x => x && x.id === a.workerId);
-                return (w && (w.name.toLowerCase().includes(q) || getWorkerCode(w).toLowerCase().includes(q))) || (a.machineNo || '').toLowerCase().includes(q) || (a.design || '').toLowerCase().includes(q);
+                return (w && ((w.name || '').toLowerCase().includes(q) || getWorkerCode(w).toLowerCase().includes(q))) || (a.machineNo || '').toLowerCase().includes(q) || (a.design || '').toLowerCase().includes(q);
             });
             if (!list.length) { box.innerHTML = `<div class="bg-white p-6 rounded-xl text-center text-xs text-slate-400 border">${dStr} ko koi saved entry nahi mili.</div>`; return; }
             box.innerHTML = list.map(a => {
@@ -1115,9 +1252,10 @@
             document.getElementById('we_photo_thumb').value = '';
             document.getElementById('we_photo_preview').classList.add('hidden');
             resetWeDesignRows();
-            let mw = getActiveWorkers().filter(w => isWorkerMachineType(w));
-            document.getElementById('we_worker').innerHTML = mw.map(w => `<option value="${w.id}">${getWorkerLabel(w)}</option>`).join('') || '<option value="">Sync karein</option>';
-            if (mw.length) applyWorkerDefaultMachine(mw[0].id, 'we_machno', 'we_machine');
+            refreshSelectors();
+            let firstW = document.getElementById('we_worker')?.value;
+            if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine');
+            else if (isCloudConfigured()) syncFromSheet(false);
             checkWorkerDupWarning();
         }
         function closeWorkerEntryMode() { document.getElementById('worker_entry_screen').classList.add('hidden'); checkLogin(); }
@@ -1167,7 +1305,7 @@
                     fr.onerror = rej; fr.readAsDataURL(file);
                 });
                 if (!isExtra && thumb) { document.getElementById('we_photo_thumb').value = thumb; let pv = document.getElementById('we_photo_preview'); pv.src = thumb; pv.classList.remove('hidden'); }
-                let resp = await fetch(getScriptUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'scan_display', imageBase64: fullB64 }) });
+                let resp = await fetch(getScriptUrl(), { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'scan_display', imageBase64: fullB64 }) });
                 let result = await resp.json();
                 if (result.status === 'ok' && result.data) {
                     let d = result.data, items = Array.isArray(d.items) ? d.items.map(it => ({ design: String(it.design||'').trim(), frame: cleanNum(it.frame)||'', qty: cleanNum(it.qty)||'' })).filter(x => x.design||x.frame||x.qty) : [];
@@ -1198,7 +1336,7 @@
         }
         document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncFromSheet(false); });
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('./sw.js').catch(() => {});
+            navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => {});
         }
         initManagerApp();
     </script>
