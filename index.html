@@ -10,6 +10,10 @@
     <meta name="theme-color" content="#1e1b4b">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Firebase SDK (v10 Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <style>
         body { background-color: #f1f5f9; font-family: sans-serif; padding-bottom: 85px; }
         .view-sec, .modal { display: none; }
@@ -20,40 +24,38 @@
 </head>
 <body>
 
-    <!-- LOGIN SCREEN (MANAGER + WORKER ENTRY ONLY — ZERO SALARY ACCESS) -->
+    <!-- FIREBASE LOGIN SCREEN -->
     <div id="login_screen" class="fixed inset-0 bg-indigo-950 z-[999] flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 text-center border border-indigo-200 my-auto">
             <img src="logo.png" onerror="this.style.display='none'" class="w-36 h-auto mx-auto mb-3 object-contain" alt="Logo">
             <h1 class="text-xl font-black text-indigo-950">Mahi and Devansh co.</h1>
-            <p class="text-xs font-bold text-amber-600 mb-4">Floor Manager Mini App</p>
+            <p class="text-xs font-bold text-amber-600 mb-4">Floor Manager App (Live Firebase)</p>
 
-            <form onsubmit="handleManagerLogin(event)" class="space-y-3">
-                <input type="password" id="mgr_pass_inp" placeholder="Manager Password..." required autofocus class="w-full border-2 border-amber-300 focus:border-amber-600 p-3 rounded-xl text-center text-lg font-bold tracking-widest outline-none bg-amber-50/40">
-                <label class="flex items-center justify-center gap-2 text-xs font-bold text-slate-600 cursor-pointer select-none">
-                    <input type="checkbox" id="mgr_remember" checked class="w-4 h-4 accent-amber-600"> Is phone mein login yaad rakhein
-                </label>
-                <div id="login_err" class="hidden text-xs font-bold text-red-600 bg-red-50 p-2 rounded-lg border border-red-200">Galat Manager Password! Dobara try karein.</div>
-                <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-black py-3.5 rounded-xl shadow-lg text-sm transition">
+            <form onsubmit="handleFirebaseLogin(event)" class="space-y-3 text-left">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Manager Login ID</label>
+                    <input type="email" id="mgr_email_inp" value="manager@mahidevansh.com" required class="w-full border border-slate-300 focus:border-amber-600 p-2.5 rounded-xl text-sm font-bold outline-none bg-slate-50">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Manager Password</label>
+                    <input type="password" id="mgr_pass_inp" placeholder="Firebase Password dalein..." required autofocus class="w-full border-2 border-amber-300 focus:border-amber-600 p-3 rounded-xl text-center text-base font-bold tracking-widest outline-none bg-amber-50/40">
+                </div>
+                <div id="login_err" class="hidden text-xs font-bold text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200 text-center"></div>
+                <button type="submit" id="login_btn" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-black py-3.5 rounded-xl shadow-lg text-sm transition">
                     <i class="fa-solid fa-user-tie mr-1"></i> Manager Panel Kholein
                 </button>
             </form>
 
-            <div class="mt-4 pt-4 border-t border-slate-200 space-y-2.5">
-                <button type="button" onclick="openWorkerEntryMode()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl shadow transition text-sm">
-                    <i class="fa-solid fa-helmet-safety mr-1"></i> Machine Worker Stitch Entry
-                </button>
+            <div class="mt-4 pt-3 border-t border-slate-200 space-y-2">
                 <button type="button" id="login_install_btn" onclick="triggerPwaInstall()" class="hidden w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl shadow transition text-xs">
                     <i class="fa-solid fa-download mr-1"></i> Phone Mein App Install Karein
                 </button>
-                <button type="button" onclick="setCloudLinkPrompt()" class="text-[11px] font-bold text-indigo-600 underline block mx-auto">
-                    ⚙️ Google Sheet Sync Link Set Karein
-                </button>
-                <div id="login_sync_lbl" class="text-[11px] font-bold text-slate-500">Checking Sheet...</div>
+                <div class="text-[10px] font-bold text-emerald-700">🔒 Secured by Firebase Cloud</div>
             </div>
         </div>
     </div>
 
-    <!-- MACHINE WORKER STITCH ENTRY SCREEN -->
+    <!-- MACHINE WORKER STITCH ENTRY SCREEN (LOGGED-IN PHONE KIOSK MODE) -->
     <div id="worker_entry_screen" class="hidden fixed inset-0 bg-slate-100 z-[998] overflow-y-auto p-3 pb-20">
         <div class="max-w-lg mx-auto bg-white rounded-2xl shadow-xl border border-teal-200 overflow-hidden my-2">
             <div class="bg-teal-700 text-white p-4 flex justify-between items-center">
@@ -61,20 +63,17 @@
                     <h2 class="font-black text-lg">Mahi and Devansh co.</h2>
                     <p class="text-xs text-teal-100">Machine Worker Stitch Entry (Approval ke liye)</p>
                 </div>
-                <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="syncFromSheet(true)" class="bg-teal-800 px-2.5 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate"></i></button>
-                    <button type="button" onclick="closeWorkerEntryMode()" class="bg-teal-950 px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button>
-                </div>
+                <button type="button" onclick="closeWorkerEntryMode()" class="bg-teal-950 px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button>
             </div>
             <form id="worker_only_form" onsubmit="submitWorkerPendingEntry(event)" class="p-4 space-y-3">
                 <input type="hidden" id="we_photo_thumb">
                 <div class="bg-indigo-50 border-2 border-dashed border-indigo-300 p-3 rounded-xl text-center">
                     <label class="inline-flex items-center justify-center gap-2 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl cursor-pointer shadow text-sm">
                         <i class="fa-solid fa-camera"></i>
-                        <span id="scan_btn_text">📷 Machine Display Scan Karein</span>
-                        <input type="file" id="we_scan_input" accept="image/*" capture="environment" onchange="scanMachineDisplay(event, false)" class="hidden">
+                        <span id="scan_btn_text">📷 Machine Display Photo Proof Lein</span>
+                        <input type="file" id="we_scan_input" accept="image/*" capture="environment" onchange="captureDisplayPhoto(event)" class="hidden">
                     </label>
-                    <p id="scan_status_msg" class="text-[11px] text-indigo-700 font-semibold mt-1.5">Photo khinche — Stitches, Design aur Frame apne aap bhar jayenge (+ HD Proof)</p>
+                    <p id="scan_status_msg" class="text-[11px] text-indigo-700 font-semibold mt-1.5">Display ki photo khinche — approval ke liye clear proof save ho jayega</p>
                     <img id="we_photo_preview" class="hidden mt-2 mx-auto max-h-36 rounded-lg border shadow-sm cursor-pointer" onclick="openPhotoZoom(this.src)" alt="Proof">
                 </div>
 
@@ -113,10 +112,6 @@
                         <span>➕ Extra Machine Chalayi Hai? (Optional)</span>
                     </label>
                     <div id="we_extra_box" class="hidden space-y-2 mt-3 pt-2 border-t border-amber-200">
-                        <label class="inline-flex items-center justify-center gap-1.5 w-full bg-amber-600 text-white font-bold py-2 px-3 rounded-lg cursor-pointer text-xs">
-                            <i class="fa-solid fa-camera"></i> <span id="scan_ex_btn_text">📷 Extra Display Scan Karein</span>
-                            <input type="file" accept="image/*" capture="environment" onchange="scanMachineDisplay(event, true)" class="hidden">
-                        </label>
                         <div class="grid grid-cols-2 gap-2">
                             <select id="we_ex_machno" onchange="autoSelectMachineType('we_ex_machno', 'we_ex_machine')" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold"></select>
                             <select id="we_ex_machine" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-semibold"></select>
@@ -140,7 +135,7 @@
                     <input type="text" id="we_note" placeholder="Koi remark ho toh likhein..." class="w-full border p-2.5 rounded-lg bg-slate-50 text-sm">
                 </div>
                 <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl shadow-lg text-base">
-                    <i class="fa-solid fa-paper-plane mr-1"></i> Manager Ko Approval Bhejein
+                    <i class="fa-solid fa-paper-plane mr-1"></i> Approval Ke Liye Bhejein
                 </button>
             </form>
         </div>
@@ -160,11 +155,11 @@
                 <button id="hdr_install_btn" onclick="triggerPwaInstall()" class="hidden bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">
                     <i class="fa-solid fa-download mr-1"></i> Install
                 </button>
-                <button onclick="setCloudLinkPrompt()" class="bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2 py-1.5 rounded-lg text-xs" title="Sync Link Set Karein"><i class="fa-solid fa-link"></i></button>
-                <button onclick="syncFromSheet(true)" class="bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1">
-                    <i class="fa-solid fa-rotate"></i> <span id="sync_lbl">Sync</span>
+                <button onclick="openWorkerEntryMode()" class="bg-teal-600 hover:bg-teal-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold" title="Worker Stitch Entry">
+                    <i class="fa-solid fa-helmet-safety"></i>
                 </button>
-                <button onclick="lockManagerApp()" class="bg-red-600 hover:bg-red-700 px-2.5 py-1.5 rounded-lg text-xs font-bold" title="Lock"><i class="fa-solid fa-lock"></i></button>
+                <span id="sync_lbl" class="bg-indigo-900 border border-indigo-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">⏳ Live</span>
+                <button onclick="logoutManager()" class="bg-red-600 hover:bg-red-700 px-2.5 py-1.5 rounded-lg text-xs font-bold" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></button>
             </div>
         </div>
     </header>
@@ -196,7 +191,7 @@
                 <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                     <div>
                         <div class="text-xs font-bold text-indigo-200 uppercase tracking-wider">Aaj Ka Live Floor Status</div>
-                        <div id="home_sync_counts" class="text-[11px] text-emerald-300 font-bold mt-0.5">Loading Workers & Machines...</div>
+                        <div id="home_sync_counts" class="text-[11px] text-emerald-300 font-bold mt-0.5">Firebase Connecting...</div>
                     </div>
                     <span id="home_shift_pill" class="bg-white/20 px-2.5 py-0.5 rounded-full text-xs font-bold">☀️ Day</span>
                 </div>
@@ -207,13 +202,9 @@
                 </div>
             </div>
 
-            <!-- WARNING BANNER IF 0 WORKERS / 0 MACHINES -->
-            <div id="empty_data_alert" class="hidden bg-amber-50 border-2 border-amber-400 p-3.5 rounded-2xl text-xs text-amber-950 flex flex-wrap justify-between items-center gap-2">
-                <div><b>⚠️ Workers ya Machines load nahi hui hain!</b> Admin App → Master Settings → Security & Sync se ek baar <b>Upload</b> karein, phir yahan <b>Sync</b> dabayein.</div>
-                <div class="flex gap-2">
-                    <button type="button" onclick="setCloudLinkPrompt()" class="bg-amber-600 text-white px-3 py-1.5 rounded-lg font-bold">🔗 Link Check</button>
-                    <button type="button" onclick="syncFromSheet(true)" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg font-bold">🔄 Sync Now</button>
-                </div>
+            <!-- WAITING FOR OWNER DATA BANNER -->
+            <div id="empty_data_alert" class="hidden bg-amber-50 border-2 border-amber-400 p-3.5 rounded-2xl text-xs text-amber-950">
+                <b>⏳ Firebase mein Workers/Machines ka intezar hai!</b> Owner Admin App khol kar ek baar login karein aur apna data Firebase par sync karein — yahan 1 second mein sabhi workers aur machines apne aap aa jayenge.
             </div>
 
             <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -264,7 +255,7 @@
             <div class="flex justify-between items-center">
                 <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
                 <h2 class="font-black text-base text-amber-900">🔔 Pending Worker Approvals</h2>
-                <button type="button" onclick="syncFromSheet(true)" class="bg-indigo-100 text-indigo-800 px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate"></i></button>
+                <button type="button" onclick="openWorkerEntryMode()" class="bg-teal-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">+ Worker Entry</button>
             </div>
             <div id="mgr_approvals_list" class="space-y-3"></div>
         </section>
@@ -497,18 +488,28 @@
 
     <datalist id="base_designs_list"></datalist>
     <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full shadow-xl opacity-0 z-[200] text-xs font-bold"><span id="toastMsg">Saved!</span></div>
-<script>
-        // SECURITY: URL code mein khali hai — App kholkar 1 baar phone mein save karein
-        const DEFAULT_SCRIPT_URL = '';
 
-        let deferredPrompt = null;
-        let cloudSnapshot = null, currentView = 'v_home';
-        let managerPassword = String(localStorage.getItem('karkhana_managerPass') || '5678').trim();
-        let ownerWa = localStorage.getItem('karkhana_ownerWa') || '';
-        let alterRule = { rate: 120, minHrs: 0 };
-        let paymentModes = [], machineNumbers = [], workerTypes = [], workers = [], lots = [], designs = [], machineRules = [], attendance = [], pendingEntries = [], handoverNotes = [], maintenanceLogs = [];
+    <script>
+        // ====== FIREBASE INIT (SAFE IN PUBLIC CODE — LOCKED BY AUTH & RULES) ======
+        const firebaseConfig = {
+            apiKey: "AIzaSyBFB3J1ZKYZaer3-h8vqLyjkE4Y42-u9Kg",
+            authDomain: "mahi-devansh-app.firebaseapp.com",
+            projectId: "mahi-devansh-app",
+            storageBucket: "mahi-devansh-app.firebasestorage.app",
+            messagingSenderId: "351034057187",
+            appId: "1:351034057187:web:bb6e7ae6a2eb7c41d980d6",
+            measurementId: "G-3M8XYE4PYH"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+        const floorDocRef = db.collection('karkhana').doc('floor');
 
-        // ====== PWA INSTALL BUTTON HANDLER ======
+        let deferredPrompt = null, unsubscribeFloor = null, currentView = 'v_home';
+        let ownerWa = '', workers = [], machineNumbers = [], workerTypes = [], lots = [], designs = [], machineRules = [], attendance = [], pendingEntries = [], handoverNotes = [], maintenanceLogs = [];
+
+        // ====== PWA INSTALL BUTTON ======
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
@@ -516,10 +517,7 @@
             document.getElementById('hdr_install_btn')?.classList.remove('hidden');
         });
         async function triggerPwaInstall() {
-            if (!deferredPrompt) {
-                alert('Chrome ke upar 3 dots (⋮) par tap karke "Install app" ya "Add to Home screen" chunein.');
-                return;
-            }
+            if (!deferredPrompt) { alert('Chrome ke upar 3 dots (⋮) par tap karke "Install app" chunein.'); return; }
             deferredPrompt.prompt();
             await deferredPrompt.userChoice;
             deferredPrompt = null;
@@ -527,36 +525,104 @@
             document.getElementById('hdr_install_btn')?.classList.add('hidden');
         }
 
-        function getScriptUrl() {
-            let s = (localStorage.getItem('karkhana_scriptUrl') || '').trim();
-            return (s && s.startsWith('https://script.google.com/')) ? s : DEFAULT_SCRIPT_URL;
-        }
-        function isCloudConfigured() {
-            let u = getScriptUrl();
-            return !!(u && u.startsWith('https://script.google.com/'));
-        }
-        function setCloudLinkPrompt() {
-            let cur = isCloudConfigured() ? getScriptUrl() : '';
-            let u = prompt('Google Apps Script Web App URL paste karein:', cur);
-            if (u === null) return;
-            u = u.replace(/\s+/g, '').trim();
-            if (u.startsWith('https://script.google.com/')) {
-                localStorage.setItem('karkhana_scriptUrl', u);
-                showToast('Link Saved! Syncing...');
-                syncFromSheet(true);
+        // ====== FIREBASE AUTH & LIVE LISTENER ======
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                document.getElementById('login_screen').style.display = 'none';
+                startLiveFloorSync();
             } else {
-                alert('Sahi Google Apps Script Web App URL (https://script.google.com/...) dalein!');
+                if (unsubscribeFloor) { unsubscribeFloor(); unsubscribeFloor = null; }
+                document.getElementById('worker_entry_screen').classList.add('hidden');
+                document.getElementById('login_screen').style.display = 'flex';
+            }
+        });
+
+        async function handleFirebaseLogin(e) {
+            e.preventDefault();
+            let email = (document.getElementById('mgr_email_inp').value || '').trim();
+            let pass = (document.getElementById('mgr_pass_inp').value || '').trim();
+            let errEl = document.getElementById('login_err'), btn = document.getElementById('login_btn');
+            errEl.classList.add('hidden');
+            btn.disabled = true; btn.innerText = 'Checking...';
+            try {
+                await auth.signInWithEmailAndPassword(email, pass);
+                document.getElementById('mgr_pass_inp').value = '';
+                showToast('👔 Manager Panel Open!');
+            } catch (err) {
+                errEl.innerText = (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found')
+                    ? 'Galat Email ya Password! Firebase Users wala password dalein.'
+                    : ('Login error: ' + err.message);
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-user-tie mr-1"></i> Manager Panel Kholein';
             }
         }
-        function setSyncText(txt, loginDetail = null) {
-            let a = document.getElementById('sync_lbl'), b = document.getElementById('login_sync_lbl');
-            if (a) a.innerText = txt;
-            if (b) b.innerText = loginDetail || txt;
+
+        function logoutManager() {
+            if (!confirm('Manager App se Logout karein?')) return;
+            auth.signOut();
+        }
+
+        function setSyncBadge(txt) {
+            let el = document.getElementById('sync_lbl');
+            if (el) el.innerText = txt;
+        }
+
+        function startLiveFloorSync() {
+            if (unsubscribeFloor) unsubscribeFloor();
+            setSyncBadge('⏳ Sync');
+            unsubscribeFloor = floorDocRef.onSnapshot((doc) => {
+                if (!doc.exists) {
+                    workers = []; machineNumbers = []; workerTypes = []; lots = []; designs = []; machineRules = []; attendance = []; pendingEntries = []; handoverNotes = []; maintenanceLogs = [];
+                    setSyncBadge('🟡 Empty');
+                } else {
+                    let d = doc.data() || {};
+                    ownerWa = d.ownerWa || '';
+                    workers = Array.isArray(d.workersPublic) ? d.workersPublic.filter(Boolean) : [];
+                    machineNumbers = Array.isArray(d.machineNumbers) ? d.machineNumbers.filter(Boolean) : [];
+                    workerTypes = Array.isArray(d.workerTypes) ? d.workerTypes.filter(Boolean) : [];
+                    lots = Array.isArray(d.lots) ? d.lots.filter(Boolean) : [];
+                    designs = Array.isArray(d.designsPublic) ? d.designsPublic.filter(Boolean) : [];
+                    machineRules = Array.isArray(d.machineRulesPublic) ? d.machineRulesPublic.filter(Boolean) : [];
+                    attendance = Array.isArray(d.attendance) ? d.attendance.filter(Boolean) : [];
+                    pendingEntries = Array.isArray(d.pendingEntries) ? d.pendingEntries.filter(Boolean) : [];
+                    handoverNotes = Array.isArray(d.handoverNotes) ? d.handoverNotes.filter(Boolean) : [];
+                    maintenanceLogs = Array.isArray(d.maintenanceLogs) ? d.maintenanceLogs.filter(Boolean) : [];
+                    setSyncBadge(doc.metadata.fromCache ? '🟡 Offline' : '🟢 Live');
+                }
+                refreshSelectors();
+                renderCurrentView();
+            }, (err) => {
+                setSyncBadge('🔴 Locked');
+                showToast('Permission error: Firestore Rules mein manager email check karein!');
+            });
+        }
+
+        async function mutateFloorDoc(mutatorFn, successMsg) {
+            setSyncBadge('⏳ Save');
+            try {
+                await db.runTransaction(async (tx) => {
+                    const snap = await tx.get(floorDocRef);
+                    const data = snap.exists ? snap.data() : {};
+                    data.attendance = Array.isArray(data.attendance) ? data.attendance : [];
+                    data.pendingEntries = Array.isArray(data.pendingEntries) ? data.pendingEntries : [];
+                    data.handoverNotes = Array.isArray(data.handoverNotes) ? data.handoverNotes : [];
+                    data.maintenanceLogs = Array.isArray(data.maintenanceLogs) ? data.maintenanceLogs : [];
+                    mutatorFn(data);
+                    data.updatedAt = new Date().toISOString();
+                    tx.set(floorDocRef, data, { merge: true });
+                });
+                setSyncBadge('🟢 Live');
+                if (successMsg) showToast(successMsg);
+            } catch (err) {
+                setSyncBadge('🔴 Err');
+                showToast('❌ Save fail: ' + (err.message || 'Network check karein'));
+            }
         }
 
         // ====== HELPERS ======
         function getAutoShift() { let h = new Date().getHours(); return (h >= 7 && h < 19) ? 'Day' : 'Night'; }
-        function getDaysInMonth(ym) { if (!ym) return 30; let p = ym.split('-'); return new Date(p[0], p[1], 0).getDate(); }
         function getWorkerCode(w) { return (w && w.code) ? String(w.code) : (w && w.id ? String(w.id) : '-'); }
         function getWorkerLabel(w) { return w ? `[${getWorkerCode(w)}] ${w.name || 'Worker'}` : 'Unknown'; }
         function isWorkerActive(w) { return !!(w && w.isActive !== false && w.isActive !== 'false'); }
@@ -575,218 +641,14 @@
             return c.prodMode || (c.hasProduction ? 'true' : 'false');
         }
         function isWorkerMachineType(w) { let m = getWorkerProdMode(w); return m === 'true' || m === 'optional'; }
-        function getPaymentMode(id) {
-            let found = paymentModes.find(p => p && p.id === id);
-            if (found) return found;
-            if (id === 'Shared50') return { id: 'Shared50', name: 'Shared 50-50', dayMult: 0.5, bonusType: 'stitch', bonusMult: 0.5, flatBonus: 0, isShared: true };
-            if (id === 'ExtraStitch') return { id: 'ExtraStitch', name: 'Extra Stitch', dayMult: 0, bonusType: 'stitch', bonusMult: 1, flatBonus: 0, isShared: false };
-            return { id: 'Normal', name: 'Normal', dayMult: 1, bonusType: 'stitch', bonusMult: 1, flatBonus: 0, isShared: false };
-        }
-        function isAlterMachine(name, modeId) {
+        function isAlterMachine(name) {
             if (!name || name === 'NONE') return false;
             if (name === 'ALTER') return true;
             let r = machineRules.find(x => x && x.name === name);
-            if (r && r.unitType === 'alter') return true;
-            return !!(modeId && getPaymentMode(modeId).bonusType === 'alter');
+            return !!(r && r.unitType === 'alter');
         }
 
-        // Silent background bonus calculator so Owner Sheet gets exact bonus (NEVER SHOWN TO MANAGER)
-        function calcSilentBonus(pmObj, machine, designCode, qty, frame, dateStr, status, designItems = null) {
-            if (status === 'Absent') return 0;
-            let baseAuto = 0, rule = machineRules.find(r => r && r.name === machine);
-            let isAlt = (rule && rule.unitType === 'alter') || machine === 'ALTER' || pmObj.bonusType === 'alter';
-            if (isAlt) {
-                if ((qty || 0) > 0) {
-                    if (rule) {
-                        if (rule.rateMode === 'slabs' && Array.isArray(rule.rateSlabs) && rule.rateSlabs.length) {
-                            rule.rateSlabs.forEach(s => { let f = parseFloat(s.from)||0, t = (s.to && parseFloat(s.to)>0) ? parseFloat(s.to) : Infinity, r = parseFloat(s.rate)||0; if (qty > f && t > f && r > 0) baseAuto += (Math.min(qty, t) - f) * r; });
-                        } else if (qty > (rule.min || 0)) baseAuto += (qty - (rule.min || 0)) * (rule.rate || 0);
-                        if (rule.mLim1 > 0 && qty >= rule.mLim1) baseAuto += rule.mBon1;
-                        if (rule.mLim2 > 0 && qty >= rule.mLim2) baseAuto += rule.mBon2;
-                        if (rule.mLim3 > 0 && qty >= rule.mLim3) baseAuto += rule.mBon3;
-                    } else baseAuto = Math.max(0, qty - (alterRule.minHrs || 0)) * (alterRule.rate || 120);
-                }
-            } else if (pmObj.bonusType === 'fixPagar') {
-                if (rule && rule.fixSal > 0) { baseAuto = rule.fixSal / getDaysInMonth(dateStr.substring(0, 7)); if (status === 'Half') baseAuto /= 2; }
-            } else if (pmObj.bonusType === 'stitch') {
-                if (rule) {
-                    if (rule.rateMode === 'slabs' && Array.isArray(rule.rateSlabs) && rule.rateSlabs.length) {
-                        rule.rateSlabs.forEach(s => { let f = parseFloat(s.from)||0, t = (s.to && parseFloat(s.to)>0) ? parseFloat(s.to) : Infinity, r = parseFloat(s.rate)||0; if (qty > f && t > f && r > 0) baseAuto += ((Math.min(qty, t) - f) / 1000) * r; });
-                    } else if (qty > (rule.min || 0)) baseAuto += ((qty - (rule.min || 0)) / 1000) * (rule.rate || 0);
-                    if (rule.mLim1 > 0 && qty >= rule.mLim1) baseAuto += rule.mBon1;
-                    if (rule.mLim2 > 0 && qty >= rule.mLim2) baseAuto += rule.mBon2;
-                    if (rule.mLim3 > 0 && qty >= rule.mLim3) baseAuto += rule.mBon3;
-                }
-                let items = (Array.isArray(designItems) && designItems.length) ? designItems : [{ design: designCode, qty, frame }];
-                items.forEach(it => {
-                    let d = designs.find(x => x && x.code === it.design);
-                    if (d) {
-                        if (d.fixBonus > 0) baseAuto += d.fixBonus;
-                        if (d.fLim1 > 0 && it.frame >= d.fLim1) baseAuto += d.fBon1; if (d.fLim2 > 0 && it.frame >= d.fLim2) baseAuto += d.fBon2; if (d.fLim3 > 0 && it.frame >= d.fLim3) baseAuto += d.fBon3;
-                        if (d.sLim1 > 0 && it.qty >= d.sLim1) baseAuto += d.sBon1; if (d.sLim2 > 0 && it.qty >= d.sLim2) baseAuto += d.sBon2; if (d.sLim3 > 0 && it.qty >= d.sLim3) baseAuto += d.sBon3;
-                    }
-                });
-            }
-            return (baseAuto * (pmObj.bonusMult ?? 1)) + (parseFloat(pmObj.flatBonus) || 0);
-        }
-
-        // ====== SAFE DATA PARSER & CACHE (ZERO QUOTA CRASH FIX) ======
-        function extractCloudPayload(raw) {
-            if (!raw) return null;
-            let obj = raw;
-            if (typeof obj === 'string') { try { obj = JSON.parse(obj); } catch(e) { return null; } }
-            if (obj && obj.data !== undefined) {
-                let d = obj.data;
-                if (typeof d === 'string') { try { d = JSON.parse(d); } catch(e) { return null; } }
-                return (d && typeof d === 'object') ? d : null;
-            }
-            if (obj && (Array.isArray(obj.workers) || Array.isArray(obj.machineNumbers) || Array.isArray(obj.attendance))) return obj;
-            return null;
-        }
-
-        function applyCloudData(d) {
-            if (!d || typeof d !== 'object') return;
-            cloudSnapshot = d;
-            if (d.managerPassword !== undefined && String(d.managerPassword).trim() !== '') {
-                managerPassword = String(d.managerPassword).trim();
-                try { localStorage.setItem('karkhana_managerPass', managerPassword); } catch(e) {}
-            }
-            if (d.ownerWa !== undefined) {
-                ownerWa = String(d.ownerWa);
-                try { localStorage.setItem('karkhana_ownerWa', ownerWa); } catch(e) {}
-            }
-            if (d.alterRule && typeof d.alterRule === 'object') alterRule = { ...alterRule, ...d.alterRule };
-            else if (d.alterRate !== undefined && !isNaN(parseFloat(d.alterRate))) alterRule.rate = parseFloat(d.alterRate);
-
-            if (Array.isArray(d.paymentModes)) paymentModes = d.paymentModes.filter(Boolean);
-            if (Array.isArray(d.machineNumbers)) {
-                machineNumbers = d.machineNumbers.filter(Boolean).map((m, i) => (typeof m === 'string') ? { id: 'MN_' + i, no: m, defaultType: '' } : { ...m, no: String(m.no || '').trim() }).filter(m => m.no);
-            }
-            if (Array.isArray(d.workerTypes)) {
-                workerTypes = d.workerTypes.filter(Boolean).map((t, i) => (typeof t === 'string') ? { id: 'C_' + i, name: t, hasProduction: t === 'Machine Worker' || t === 'Alter', prodMode: t === 'Alter' ? 'optional' : (t === 'Machine Worker' ? 'true' : 'false') } : t);
-            }
-            if (Array.isArray(d.workers)) {
-                workers = d.workers.filter(Boolean).map((w, i) => ({ ...w, code: w.code || ('W' + String(i + 1).padStart(2, '0')), isActive: (w.isActive !== false && w.isActive !== 'false') }));
-            }
-            if (Array.isArray(d.lots)) lots = d.lots.filter(Boolean);
-            if (Array.isArray(d.designs)) designs = d.designs.filter(Boolean);
-            if (Array.isArray(d.machineRules)) machineRules = d.machineRules.filter(Boolean);
-            if (Array.isArray(d.attendance)) attendance = d.attendance.filter(Boolean);
-            if (Array.isArray(d.pendingEntries)) pendingEntries = d.pendingEntries.filter(Boolean);
-            if (Array.isArray(d.handoverNotes)) handoverNotes = d.handoverNotes.filter(Boolean);
-            if (Array.isArray(d.maintenanceLogs)) maintenanceLogs = d.maintenanceLogs.filter(Boolean);
-
-            // Light local cache (strip heavy photoThumbs so localStorage NEVER throws QuotaExceededError)
-            try {
-                let lightCopy = {
-                    ...d,
-                    pendingEntries: (Array.isArray(d.pendingEntries) ? d.pendingEntries : []).map(p => p ? { ...p, photoThumb: '' } : p)
-                };
-                localStorage.setItem('mgr_cache', JSON.stringify(lightCopy));
-            } catch(e) {
-                try { localStorage.removeItem('mgr_cache'); } catch(_) {}
-            }
-        }
-
-        async function syncFromSheet(showNotify = false) {
-            if (!isCloudConfigured()) {
-                setSyncText('Set Link', '⚠️ Link Set Nahi Hai — Upar button se paste karein');
-                renderCurrentView();
-                if (showNotify) setCloudLinkPrompt();
-                return;
-            }
-            setSyncText('Syncing...', '⏳ Google Sheet se data aa raha hai...');
-            try {
-                let url = getScriptUrl();
-                let sep = url.includes('?') ? '&' : '?';
-                let res = await fetch(url + sep + 't=' + Date.now(), { cache: 'no-store', redirect: 'follow' });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                let json = await res.json();
-
-                if (json && json.status === 'empty') {
-                    setSyncText('⚠️ Empty', '⚠️ Sheet Khali Hai — Pehle Admin App se Upload karein');
-                    renderCurrentView();
-                    if (showNotify) showToast('⚠️ Sheet khali hai! Admin App se Upload karein.');
-                    return;
-                }
-                let payload = extractCloudPayload(json);
-                if (!payload) throw new Error(json?.message || 'Invalid Sheet response');
-
-                applyCloudData(payload);
-                refreshSelectors();
-                renderCurrentView();
-                let actCount = getActiveWorkers().length, mcCount = machineNumbers.length;
-                setSyncText('🟢 Live', `🟢 Connected • ${actCount} Workers • ${mcCount} Machines`);
-                if (showNotify) showToast(`✅ Synced! (${actCount} Workers, ${mcCount} M/C)`);
-            } catch (e) {
-                setSyncText('🔴 Offline', '🔴 Sheet se connect nahi ho paya — Internet ya Link check karein');
-                renderCurrentView();
-                if (showNotify) showToast('🔴 Sync error! Internet ya Script URL check karein.');
-            }
-        }
-
-        async function safeCloudMutate(mutatorFn, successMsg) {
-            if (!isCloudConfigured()) { alert('Pehle Google Sheet Sync Link set karein!'); return; }
-            setSyncText('Saving...');
-            try {
-                let url = getScriptUrl(), sep = url.includes('?') ? '&' : '?';
-                let res = await fetch(url + sep + 't=' + Date.now(), { cache: 'no-store', redirect: 'follow' });
-                if (!res.ok) throw new Error('Fetch failed');
-                let json = await res.json();
-                let baseObj = extractCloudPayload(json) || (cloudSnapshot ? JSON.parse(JSON.stringify(cloudSnapshot)) : null);
-                if (!baseObj) throw new Error('Sheet data load nahi hua — Save rok diya gaya taaki data safe rahe.');
-
-                baseObj.attendance = Array.isArray(baseObj.attendance) ? baseObj.attendance : [];
-                baseObj.pendingEntries = Array.isArray(baseObj.pendingEntries) ? baseObj.pendingEntries : [];
-                baseObj.handoverNotes = Array.isArray(baseObj.handoverNotes) ? baseObj.handoverNotes : [];
-                baseObj.maintenanceLogs = Array.isArray(baseObj.maintenanceLogs) ? baseObj.maintenanceLogs : [];
-
-                mutatorFn(baseObj);
-                baseObj.updatedAt = new Date().toISOString();
-
-                let saveRes = await fetch(url, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(baseObj) });
-                let saveJson = await saveRes.json();
-                if (saveJson.status !== 'ok') throw new Error(saveJson.message || 'Save failed');
-
-                applyCloudData(baseObj);
-                refreshSelectors();
-                renderCurrentView();
-                setSyncText('🟢 Live', `🟢 Saved • ${getActiveWorkers().length} Workers • ${machineNumbers.length} Machines`);
-                if (successMsg) showToast(successMsg);
-            } catch (err) {
-                setSyncText('🔴 Err');
-                showToast('❌ Save fail: ' + (err?.message || 'Internet check karein'));
-            }
-        }
-
-        // ====== LOGIN & VIEW SWITCHING ======
-        function checkLogin() {
-            let unlocked = localStorage.getItem('mgr_keep_login') === 'true' || sessionStorage.getItem('mgr_unlocked') === 'true';
-            document.getElementById('login_screen').style.display = unlocked ? 'none' : 'flex';
-        }
-        function handleManagerLogin(e) {
-            e.preventDefault();
-            let pass = String(document.getElementById('mgr_pass_inp').value || '').trim();
-            if (pass === String(managerPassword || '5678').trim()) {
-                sessionStorage.setItem('mgr_unlocked', 'true');
-                if (document.getElementById('mgr_remember').checked) localStorage.setItem('mgr_keep_login', 'true');
-                else localStorage.removeItem('mgr_keep_login');
-                document.getElementById('mgr_pass_inp').value = '';
-                document.getElementById('login_err').classList.add('hidden');
-                document.getElementById('login_screen').style.display = 'none';
-                refreshSelectors();
-                renderCurrentView();
-                if (!workers.length || !machineNumbers.length) syncFromSheet(false);
-                showToast('👔 Manager Panel Open!');
-            } else {
-                document.getElementById('login_err').classList.remove('hidden');
-            }
-        }
-        function lockManagerApp() {
-            sessionStorage.removeItem('mgr_unlocked');
-            localStorage.removeItem('mgr_keep_login');
-            checkLogin();
-        }
+        // ====== NAVIGATION & DATES ======
         function openView(vId) {
             currentView = vId;
             document.querySelectorAll('.view-sec').forEach(s => s.classList.remove('active'));
@@ -799,15 +661,14 @@
         }
         function closeModal(id) { document.getElementById(id)?.classList.remove('active'); }
         function openPhotoZoom(src) { if (!src) return; document.getElementById('photoModalImg').src = src; document.getElementById('photoModal').classList.add('active'); }
-
         function getWorkDate() { return document.getElementById('work_date').value || new Date().toISOString().slice(0, 10); }
         function getWorkShift() { return document.getElementById('work_shift').value || 'Day'; }
         function shiftWorkDate(d) { let dt = new Date(getWorkDate() + 'T00:00:00'); dt.setDate(dt.getDate() + d); document.getElementById('work_date').value = dt.toISOString().slice(0, 10); renderCurrentView(); }
         function setWorkToday() { document.getElementById('work_date').valueAsDate = new Date(); document.getElementById('work_shift').value = getAutoShift(); renderCurrentView(); }
 
-        // ====== SELECTORS & VOICE / CHIPS HELPERS ======
-        function getMachNoOpts() { return machineNumbers.length ? machineNumbers.map(m => `<option value="${m.no}">${m.no}${m.defaultType ? ' (' + m.defaultType + ')' : ''}</option>`).join('') : '<option value="-">-- Sync Machines --</option>'; }
-        function getMachTypeOpts() { return machineRules.length ? machineRules.map(m => `<option value="${m.name}">${m.unitType === 'alter' ? '⏱️ ' : ''}${m.name}</option>`).join('') : '<option value="NONE">-- Sync Rules --</option>'; }
+        // ====== SELECTORS, VOICE & CHIPS ======
+        function getMachNoOpts() { return machineNumbers.length ? machineNumbers.map(m => `<option value="${m.no}">${m.no}${m.defaultType ? ' (' + m.defaultType + ')' : ''}</option>`).join('') : '<option value="-">-- Waiting for Owner --</option>'; }
+        function getMachTypeOpts() { return machineRules.length ? machineRules.map(m => `<option value="${m.name}">${m.unitType === 'alter' ? '⏱️ ' : ''}${m.name}</option>`).join('') : '<option value="NONE">-- No Rules --</option>'; }
         function autoSelectMachineType(noId, typeId) {
             let noEl = document.getElementById(noId), tyEl = document.getElementById(typeId); if (!noEl || !tyEl) return;
             let mn = machineNumbers.find(m => m && m.no === noEl.value);
@@ -827,7 +688,7 @@
         }
         function refreshSelectors() {
             let actW = getActiveWorkers();
-            let wHtml = actW.length ? actW.map(w => `<option value="${w.id}">[${getWorkerCode(w)}] ${w.name} (${w.type || 'Staff'})</option>`).join('') : '<option value="">-- Sync karein --</option>';
+            let wHtml = actW.length ? actW.map(w => `<option value="${w.id}">[${getWorkerCode(w)}] ${w.name} (${w.type || 'Staff'})</option>`).join('') : '<option value="">-- No Workers --</option>';
             ['qe_worker', 'qe_worker2'].forEach(id => { let el = document.getElementById(id); if (el) { let prev = el.value; el.innerHTML = wHtml; if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev; } });
 
             let mnHtml = getMachNoOpts(), mtHtml = getMachTypeOpts();
@@ -840,13 +701,10 @@
             let dl = document.getElementById('base_designs_list');
             if (dl) dl.innerHTML = [...new Set(designs.filter(d => d && d.code).map(d => d.code))].map(c => `<option value="${c}">`).join('');
 
-            // Also keep Worker Entry dropdown updated if open
             let weW = document.getElementById('we_worker');
             if (weW) {
-                let mw = actW.filter(w => isWorkerMachineType(w));
-                let useList = mw.length ? mw : actW;
-                let prev = weW.value;
-                weW.innerHTML = useList.length ? useList.map(w => `<option value="${w.id}">${getWorkerLabel(w)}</option>`).join('') : '<option value="">Sync karein</option>';
+                let mw = actW.filter(w => isWorkerMachineType(w)), useList = mw.length ? mw : actW, prev = weW.value;
+                weW.innerHTML = useList.length ? useList.map(w => `<option value="${w.id}">${getWorkerLabel(w)}</option>`).join('') : '<option value="">No Workers</option>';
                 if (prev && Array.from(weW.options).some(o => o.value === prev)) weW.value = prev;
             }
         }
@@ -863,7 +721,7 @@
         function checkTypoShield(qtyId, machId, warnId) {
             let q = parseFloat(document.getElementById(qtyId)?.value) || 0, m = document.getElementById(machId)?.value || '', wEl = document.getElementById(warnId);
             if (!wEl) return;
-            if (!q || isAlterMachine(m, 'Normal')) { wEl.classList.add('hidden'); return; }
+            if (!q || isAlterMachine(m)) { wEl.classList.add('hidden'); return; }
             if (q < 50000 || q > 600000) {
                 wEl.innerText = `⚠️ Alert: ${q.toLocaleString('en-IN')} stitches aam range (50k - 6L) se bahar lag rahe hain! Zero check kar lein.`;
                 wEl.classList.remove('hidden');
@@ -886,8 +744,8 @@
             let presentC = dayAtt.filter(a => a.status !== 'Absent').length;
             let totSt = 0, totFr = 0;
             dayAtt.forEach(a => {
-                if (a.machine && a.machine !== 'NONE' && !isAlterMachine(a.machine, a.mode)) { totSt += (a.qty || 0); totFr += (a.frame || 0); }
-                if (a.hasExtraMachine && a.extraMachine && !isAlterMachine(a.extraMachine, a.extraMode)) { totSt += (a.extraQty || 0); totFr += (a.extraFrame || 0); }
+                if (a.machine && a.machine !== 'NONE' && !isAlterMachine(a.machine)) { totSt += (a.qty || 0); totFr += (a.frame || 0); }
+                if (a.hasExtraMachine && a.extraMachine && !isAlterMachine(a.extraMachine)) { totSt += (a.extraQty || 0); totFr += (a.extraFrame || 0); }
             });
             document.getElementById('kpi_present').innerText = `${presentC} / ${actW.length}`;
             document.getElementById('kpi_stitches').innerText = totSt >= 100000 ? (totSt / 100000).toFixed(2) + 'L' : totSt.toLocaleString('en-IN');
@@ -917,7 +775,7 @@
             if (currentView === 'v_today') renderTodayList();
         }
 
-        // 1. APPROVALS VIEW
+        // 1. APPROVALS
         function renderApprovals() {
             let box = document.getElementById('mgr_approvals_list');
             if (!pendingEntries.length) { box.innerHTML = '<div class="bg-white p-8 rounded-2xl text-center text-sm text-slate-400 border">🎉 Koi pending approval baki nahi hai!</div>'; return; }
@@ -925,7 +783,7 @@
                 let w = workers.find(x => x && x.id === p.workerId);
                 let photo = p.photoThumb ? `<img src="${p.photoThumb}" onclick="openPhotoZoom(this.src)" class="w-full max-h-52 object-contain bg-slate-900 rounded-xl border border-indigo-200 cursor-pointer mb-2.5" alt="Display Photo">` : '';
                 let extra = p.hasExtraMachine ? `<div class="bg-amber-100 text-amber-900 p-2 rounded-lg text-xs font-bold mt-1.5">+ Extra: [${p.extraMachineNo||'-'}] ${p.extraDesign||'-'} • ${(p.extraQty||0).toLocaleString('en-IN')} st (${p.extraFrame||0} fr)</div>` : '';
-                let warn = (!isAlterMachine(p.machine, 'Normal') && (p.qty < 50000 || p.qty > 600000)) ? `<div class="bg-red-100 text-red-700 p-2 rounded-lg text-xs font-black mt-1.5">⚠️ Stitches Check Karein (${p.qty.toLocaleString('en-IN')})</div>` : '';
+                let warn = (!isAlterMachine(p.machine) && (p.qty < 50000 || p.qty > 600000)) ? `<div class="bg-red-100 text-red-700 p-2 rounded-lg text-xs font-black mt-1.5">⚠️ Stitches Check Karein (${p.qty.toLocaleString('en-IN')})</div>` : '';
                 return `<div class="bg-white p-4 rounded-2xl shadow-sm border-2 border-amber-300">
                     ${photo}
                     <div class="flex justify-between items-start gap-2">
@@ -953,76 +811,50 @@
         function openEditApproval(id) {
             let p = pendingEntries.find(x => x && x.id === id); if (!p) return;
             refreshSelectors();
-            document.getElementById('ea_id').value = p.id;
-            document.getElementById('ea_date').value = p.date;
-            document.getElementById('ea_shift').value = p.shift || 'Day';
-            document.getElementById('ea_machno').value = p.machineNo || '';
-            document.getElementById('ea_machine').value = p.machine || '';
-            document.getElementById('ea_design').value = p.design || '';
-            document.getElementById('ea_qty').value = p.qty || 0;
-            document.getElementById('ea_frame').value = p.frame || 0;
+            document.getElementById('ea_id').value = p.id; document.getElementById('ea_date').value = p.date; document.getElementById('ea_shift').value = p.shift || 'Day';
+            document.getElementById('ea_machno').value = p.machineNo || ''; document.getElementById('ea_machine').value = p.machine || '';
+            document.getElementById('ea_design').value = p.design || ''; document.getElementById('ea_qty').value = p.qty || 0; document.getElementById('ea_frame').value = p.frame || 0;
             document.getElementById('ea_note').value = p.note === '-' ? '' : p.note;
             let pw = document.getElementById('ea_photo_wrap');
             if (p.photoThumb) { document.getElementById('ea_photo_img').src = p.photoThumb; pw.classList.remove('hidden'); } else pw.classList.add('hidden');
             let ew = document.getElementById('ea_extra_wrap');
-            if (p.hasExtraMachine) {
-                ew.classList.remove('hidden');
-                document.getElementById('ea_ex_machno').value = p.extraMachineNo || '';
-                document.getElementById('ea_ex_qty').value = p.extraQty || 0;
-                document.getElementById('ea_ex_frame').value = p.extraFrame || 0;
-            } else ew.classList.add('hidden');
+            if (p.hasExtraMachine) { ew.classList.remove('hidden'); document.getElementById('ea_ex_machno').value = p.extraMachineNo || ''; document.getElementById('ea_ex_qty').value = p.extraQty || 0; document.getElementById('ea_ex_frame').value = p.extraFrame || 0; } else ew.classList.add('hidden');
             checkTypoShield('ea_qty', 'ea_machine', 'ea_typo_warn');
             document.getElementById('editApprovalModal').classList.add('active');
         }
         function saveAndApprovePending(e) {
             e.preventDefault();
-            let id = document.getElementById('ea_id').value;
-            let pCur = pendingEntries.find(x => x && x.id === id);
-            let upd = {
-                date: document.getElementById('ea_date').value, shift: document.getElementById('ea_shift').value,
-                machineNo: document.getElementById('ea_machno').value, machine: document.getElementById('ea_machine').value,
-                design: document.getElementById('ea_design').value.trim() || '-', qty: parseFloat(document.getElementById('ea_qty').value) || 0,
-                frame: parseFloat(document.getElementById('ea_frame').value) || 0, note: document.getElementById('ea_note').value.trim() || '-'
-            };
-            if (pCur && pCur.hasExtraMachine) {
-                upd.extraMachineNo = document.getElementById('ea_ex_machno').value.trim();
-                upd.extraQty = parseFloat(document.getElementById('ea_ex_qty').value) || 0;
-                upd.extraFrame = parseFloat(document.getElementById('ea_ex_frame').value) || 0;
-            }
+            let id = document.getElementById('ea_id').value, pCur = pendingEntries.find(x => x && x.id === id);
+            let upd = { date: document.getElementById('ea_date').value, shift: document.getElementById('ea_shift').value, machineNo: document.getElementById('ea_machno').value, machine: document.getElementById('ea_machine').value, design: document.getElementById('ea_design').value.trim() || '-', qty: parseFloat(document.getElementById('ea_qty').value) || 0, frame: parseFloat(document.getElementById('ea_frame').value) || 0, note: document.getElementById('ea_note').value.trim() || '-' };
+            if (pCur && pCur.hasExtraMachine) { upd.extraMachineNo = document.getElementById('ea_ex_machno').value.trim(); upd.extraQty = parseFloat(document.getElementById('ea_ex_qty').value) || 0; upd.extraFrame = parseFloat(document.getElementById('ea_ex_frame').value) || 0; }
             closeModal('editApprovalModal');
             approvePending(id, upd);
         }
         function approvePending(id, override = null) {
-            safeCloudMutate(data => {
+            mutateFloorDoc(data => {
                 let p = data.pendingEntries.find(x => x && x.id === id); if (!p) return;
                 if (override) { Object.assign(p, override); p.designItems = [{ design: p.design, qty: p.qty, frame: p.frame }]; }
                 let items = (Array.isArray(p.designItems) && p.designItems.length) ? p.designItems : [{ design: p.design, qty: p.qty, frame: p.frame }];
-                let bon = calcSilentBonus(getPaymentMode('Normal'), p.machine, p.design, p.qty, p.frame, p.date, 'Full', items);
-                let exBon = p.hasExtraMachine ? calcSilentBonus(getPaymentMode('ExtraStitch'), p.extraMachine, p.extraDesign, p.extraQty, p.extraFrame, p.date, 'Full') : 0;
                 data.attendance.push({
                     id: 'A_' + Date.now(), workerId: p.workerId, date: p.date, shift: p.shift || 'Day', status: 'Full',
                     lotNo: p.lotNo || '', mode: 'Normal', machineNo: p.machineNo, machine: p.machine, design: p.design,
-                    designItems: items, frame: p.frame, qty: p.qty, customBonus: 0, note: p.note || '-',
+                    designItems: items, frame: p.frame, qty: p.qty, note: p.note || '-',
                     hasExtraMachine: !!p.hasExtraMachine, extraMode: p.hasExtraMachine ? 'ExtraStitch' : '',
                     extraMachineNo: p.extraMachineNo || '', extraMachine: p.extraMachine || '',
-                    extraDesign: p.extraDesign || '-', extraFrame: p.extraFrame || 0, extraQty: p.extraQty || 0,
-                    extraBonus: exBon, finalBonus: bon + exBon
+                    extraDesign: p.extraDesign || '-', extraFrame: p.extraFrame || 0, extraQty: p.extraQty || 0
                 });
                 data.pendingEntries = data.pendingEntries.filter(x => x && x.id !== id);
             }, '✅ Entry Approve Ho Gayi!');
         }
         function rejectPending(id) {
             if (!confirm('Is entry ko Reject (Delete) karein?')) return;
-            safeCloudMutate(data => { data.pendingEntries = data.pendingEntries.filter(x => x && x.id !== id); }, '❌ Entry Reject Ho Gayi!');
+            mutateFloorDoc(data => { data.pendingEntries = data.pendingEntries.filter(x => x && x.id !== id); }, '❌ Entry Reject Ho Gayi!');
         }
 
         // 2. LIVE MACHINE GRID
         function renderMachineGrid() {
             let box = document.getElementById('mgr_machine_grid'), dStr = getWorkDate(), sh = getWorkShift();
-            if (!machineNumbers.length) {
-                box.innerHTML = `<div class="col-span-full bg-white p-6 rounded-2xl text-center text-xs text-slate-600 border space-y-2"><div>Koi Machine Number nahi mila (0 Machines).</div><div class="text-slate-400">Admin App → Master Settings → Security & Sync se <b>Upload</b> karein, phir yahan Sync dabayein.</div><button type="button" onclick="syncFromSheet(true)" class="bg-indigo-600 text-white px-4 py-2 rounded-lg font-bold">🔄 Sync Now</button></div>`;
-                return;
-            }
+            if (!machineNumbers.length) { box.innerHTML = `<div class="col-span-full bg-white p-6 rounded-2xl text-center text-xs text-slate-500 border">Abhi koi Machine Number nahi hai. Owner App se sync hone par yahan apne aap dikhega.</div>`; return; }
             box.innerHTML = machineNumbers.map(mn => {
                 let stopLog = maintenanceLogs.find(m => m && m.machineNo === mn.no && m.status === 'Stopped');
                 let att = attendance.find(a => a && a.date === dStr && (a.shift || 'Day') === sh && a.machineNo === mn.no);
@@ -1047,20 +879,13 @@
 
         // 3. BAKI HAZIRI & 1-TAP ROLL CALL
         function renderPendingRollCall() {
-            let box = document.getElementById('mgr_pending_rollcall'), dStr = getWorkDate();
-            let actW = getActiveWorkers();
-            if (!actW.length) {
-                box.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-600 border space-y-2"><div>Koi Active Worker nahi mila (0 Workers).</div><button type="button" onclick="syncFromSheet(true)" class="bg-indigo-600 text-white px-4 py-2 rounded-lg font-bold">🔄 Sync Now</button></div>`;
-                return;
-            }
+            let box = document.getElementById('mgr_pending_rollcall'), dStr = getWorkDate(), actW = getActiveWorkers();
+            if (!actW.length) { box.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-500 border">Abhi koi Active Worker nahi mila. Owner App se sync hone par yahan dikhega.</div>`; return; }
             let doneIds = new Set(attendance.filter(a => a && a.date === dStr).map(a => a.workerId));
             let pending = actW.filter(w => !doneIds.has(w.id));
             if (!pending.length) { box.innerHTML = `<div class="bg-emerald-50 border border-emerald-300 p-6 rounded-2xl text-center text-sm font-black text-emerald-800">✅ ${dStr} ke sabhi ${actW.length} Active Workers ki Haziri lag chuki hai!</div>`; return; }
 
-            let fixedList = pending.filter(w => !isWorkerMachineType(w));
-            let machList = pending.filter(w => isWorkerMachineType(w));
-            let html = '';
-
+            let fixedList = pending.filter(w => !isWorkerMachineType(w)), machList = pending.filter(w => isWorkerMachineType(w)), html = '';
             if (fixedList.length) {
                 html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-indigo-200 space-y-2.5">
                     <div class="font-black text-sm text-indigo-900">⚡ Fixed Staff — 1-Tap Haziri (${fixedList.length} Baki)</div>
@@ -1090,9 +915,9 @@
                 note = r.trim();
             }
             let dStr = getWorkDate(), sh = getWorkShift();
-            safeCloudMutate(data => {
+            mutateFloorDoc(data => {
                 if (data.attendance.some(a => a && a.workerId === wId && a.date === dStr && (a.shift || 'Day') === sh)) return;
-                data.attendance.push({ id: 'A_' + Date.now(), workerId: wId, date: dStr, shift: sh, status, lotNo: '', mode: 'Normal', machineNo: '', machine: 'NONE', design: '-', designItems: [], frame: 0, qty: 0, customBonus: 0, note, finalBonus: 0, hasExtraMachine: false });
+                data.attendance.push({ id: 'A_' + Date.now(), workerId: wId, date: dStr, shift: sh, status, lotNo: '', mode: 'Normal', machineNo: '', machine: 'NONE', design: '-', designItems: [], frame: 0, qty: 0, note, hasExtraMachine: false });
             }, `✅ ${status} Haziri Saved!`);
         }
 
@@ -1100,19 +925,12 @@
         function openQuickEntryModal(wId = '', machNo = '') {
             refreshSelectors();
             document.getElementById('qe_sub').innerText = `${getWorkDate()} • ${getWorkShift()} Shift`;
-            document.getElementById('qe_status').value = 'Full';
-            document.getElementById('qe_design').value = '';
-            document.getElementById('qe_frame').value = '';
-            document.getElementById('qe_qty').value = '';
-            document.getElementById('qe_note').value = '';
-            document.getElementById('qe_shared').checked = false;
-            document.getElementById('qe_w2_wrap').classList.add('hidden');
-            document.getElementById('qe_typo_warn').classList.add('hidden');
+            document.getElementById('qe_status').value = 'Full'; document.getElementById('qe_design').value = ''; document.getElementById('qe_frame').value = ''; document.getElementById('qe_qty').value = ''; document.getElementById('qe_note').value = '';
+            document.getElementById('qe_shared').checked = false; document.getElementById('qe_w2_wrap').classList.add('hidden'); document.getElementById('qe_typo_warn').classList.add('hidden');
             if (wId && Array.from(document.getElementById('qe_worker').options).some(o => o.value === wId)) document.getElementById('qe_worker').value = wId;
             onQeWorkerChange();
             if (machNo && Array.from(document.getElementById('qe_machno').options).some(o => o.value === machNo)) {
-                document.getElementById('qe_machno').value = machNo;
-                autoSelectMachineType('qe_machno', 'qe_machine');
+                document.getElementById('qe_machno').value = machNo; autoSelectMachineType('qe_machno', 'qe_machine');
             }
             document.getElementById('quickEntryModal').classList.add('active');
         }
@@ -1145,20 +963,19 @@
             if ((st === 'Half' || st === 'Absent') && !note) { alert('Half Day ya Absent ke liye Note likhna zaroori hai!'); return; }
             if (!note) note = '-';
             let wObj = workers.find(x => x && x.id === w1), pMode = getWorkerProdMode(wObj), isM = (pMode === 'true' || pMode === 'optional') && st !== 'Absent';
-            let isShared = isM && document.getElementById('qe_shared').checked, modeId = isShared ? 'Shared50' : 'Normal', pmObj = getPaymentMode(modeId);
+            let isShared = isM && document.getElementById('qe_shared').checked, modeId = isShared ? 'Shared50' : 'Normal';
             let mNo = isM ? (document.getElementById('qe_machno').value || '') : '', mach = isM ? (document.getElementById('qe_machine').value || 'NONE') : 'NONE';
             let des = isM ? ((document.getElementById('qe_design').value || '').trim() || '-') : '-';
             let qty = isM ? (parseFloat(document.getElementById('qe_qty').value) || 0) : 0, fr = isM ? (parseFloat(document.getElementById('qe_frame').value) || 0) : 0;
             let lotNo = isM ? (document.getElementById('qe_lot').value || '') : '';
             if (isM && pMode !== 'optional' && qty <= 0) { alert('Stitches / Hours dalein!'); return; }
-            if (isM && !isAlterMachine(mach, modeId) && qty > 0 && (qty < 50000 || qty > 600000)) {
+            if (isM && !isAlterMachine(mach) && qty > 0 && (qty < 50000 || qty > 600000)) {
                 if (!confirm(`⚠️ Stitches ${qty.toLocaleString('en-IN')} sahi hain? Confirm karein.`)) return;
             }
-            let bon = isM ? calcSilentBonus(pmObj, mach, des, qty, fr, dStr, st) : 0;
             let w2 = isShared ? document.getElementById('qe_worker2').value : '';
-            let base = { id: 'A_' + Date.now(), date: dStr, shift: sh, status: st, lotNo, mode: modeId, machineNo: mNo, machine: mach, design: des, designItems: isM ? [{ design: des, qty, frame: fr }] : [], frame: fr, qty, customBonus: 0, note, hasExtraMachine: false, finalBonus: bon };
+            let base = { id: 'A_' + Date.now(), date: dStr, shift: sh, status: st, lotNo, mode: modeId, machineNo: mNo, machine: mach, design: des, designItems: isM ? [{ design: des, qty, frame: fr }] : [], frame: fr, qty, note, hasExtraMachine: false };
             closeModal('quickEntryModal');
-            safeCloudMutate(data => {
+            mutateFloorDoc(data => {
                 if (isShared && w2 && w2 !== w1) data.attendance.push({ ...base, workerId: w1 }, { ...base, id: 'A_' + (Date.now() + 1), workerId: w2 });
                 else data.attendance.push({ ...base, workerId: w1 });
             }, '✅ Haziri Save Ho Gayi!');
@@ -1169,9 +986,9 @@
             e.preventDefault();
             let obj = { id: 'MT_' + Date.now(), date: getWorkDate(), machineNo: document.getElementById('mt_machno').value, hrs: parseFloat(document.getElementById('mt_hrs').value) || 0, cost: 0, status: document.getElementById('mt_status').value, mechanic: (document.getElementById('mt_mech').value || '').trim() || '-', reason: (document.getElementById('mt_reason').value || '').trim() };
             document.getElementById('mt_reason').value = ''; document.getElementById('mt_hrs').value = '';
-            safeCloudMutate(data => { data.maintenanceLogs.unshift(obj); }, '🔧 Machine Log Saved!');
+            mutateFloorDoc(data => { data.maintenanceLogs.unshift(obj); }, '🔧 Machine Log Saved!');
         }
-        function toggleMaint(id) { safeCloudMutate(data => { data.maintenanceLogs = data.maintenanceLogs.map(m => m.id === id ? { ...m, status: m.status === 'Stopped' ? 'Fixed' : 'Stopped' } : m); }, 'Status Updated!'); }
+        function toggleMaint(id) { mutateFloorDoc(data => { data.maintenanceLogs = data.maintenanceLogs.map(m => m.id === id ? { ...m, status: m.status === 'Stopped' ? 'Fixed' : 'Stopped' } : m); }, 'Status Updated!'); }
         function renderMaintList() {
             let box = document.getElementById('mgr_maint_list');
             if (!maintenanceLogs.length) { box.innerHTML = '<div class="bg-white p-5 rounded-xl text-center text-xs text-slate-400 border">Koi maintenance record nahi hai.</div>'; return; }
@@ -1184,7 +1001,7 @@
             e.preventDefault();
             let obj = { id: 'HO_' + Date.now(), date: getWorkDate(), shift: document.getElementById('ho_shift').value, machineNo: document.getElementById('ho_machno').value, design: (document.getElementById('ho_design').value || '').trim() || '-', remFrames: parseFloat(document.getElementById('ho_rem').value) || 0, note: (document.getElementById('ho_note').value || '').trim() };
             document.getElementById('ho_note').value = ''; document.getElementById('ho_rem').value = '';
-            safeCloudMutate(data => { data.handoverNotes.unshift(obj); }, '🔁 Handover Note Saved!');
+            mutateFloorDoc(data => { data.handoverNotes.unshift(obj); }, '🔁 Handover Note Saved!');
         }
         function renderHandoverList() {
             let box = document.getElementById('mgr_handover_list');
@@ -1220,8 +1037,8 @@
             let pres = dayAtt.filter(a => a.status !== 'Absent').length, abs = dayAtt.filter(a => a.status === 'Absent').length;
             let daySt = 0, nightSt = 0, fr = 0;
             dayAtt.forEach(a => {
-                if (a.machine && a.machine !== 'NONE' && !isAlterMachine(a.machine, a.mode)) { if ((a.shift||'Day')==='Night') nightSt += (a.qty||0); else daySt += (a.qty||0); fr += (a.frame||0); }
-                if (a.hasExtraMachine && a.extraMachine && !isAlterMachine(a.extraMachine, a.extraMode)) { if ((a.shift||'Day')==='Night') nightSt += (a.extraQty||0); else daySt += (a.extraQty||0); fr += (a.extraFrame||0); }
+                if (a.machine && a.machine !== 'NONE' && !isAlterMachine(a.machine)) { if ((a.shift||'Day')==='Night') nightSt += (a.qty||0); else daySt += (a.qty||0); fr += (a.frame||0); }
+                if (a.hasExtraMachine && a.extraMachine && !isAlterMachine(a.extraMachine)) { if ((a.shift||'Day')==='Night') nightSt += (a.extraQty||0); else daySt += (a.extraQty||0); fr += (a.extraFrame||0); }
             });
             let stops = maintenanceLogs.filter(m => m && m.date === dStr).map(m => `${m.machineNo}: ${m.reason}`).join('; ') || 'Sab machine chalu';
             let msg = `*Mahi and Devansh co. — Daily Report*\nDate: *${dStr}*\n\n👷 Present: *${pres}* | Absent: *${abs}*\n☀️ Day Stitches: *${daySt.toLocaleString('en-IN')}*\n🌙 Night Stitches: *${nightSt.toLocaleString('en-IN')}*\n🧵 Total Stitches: *${(daySt+nightSt).toLocaleString('en-IN')}*\n🖼️ Total Frames: *${fr}*\n🔧 Machine Status: ${stops}`;
@@ -1229,7 +1046,7 @@
             window.open(ph ? `https://wa.me/${ph}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
         }
 
-        // ====== WORKER STITCH ENTRY MODE (WITH HD AI DISPLAY SCANNER) ======
+        // ====== WORKER STITCH ENTRY MODE (WITH COMPRESSED PHOTO PROOF) ======
         function addWeDesignRow(d = '', f = '', q = '') {
             let row = document.createElement('div'); row.className = 'we-des-row grid grid-cols-12 gap-1.5 items-center';
             row.innerHTML = `<input type="text" list="base_designs_list" value="${d}" placeholder="Design" class="wed-name col-span-5 border p-2 rounded-lg bg-white text-xs font-bold"><input type="number" value="${f}" placeholder="Frame" class="wed-frame col-span-3 border p-2 rounded-lg bg-white text-xs font-bold text-center"><input type="number" value="${q}" placeholder="Stitches" oninput="syncWeTotalQty()" class="wed-qty col-span-3 border p-2 rounded-lg bg-white text-xs font-bold"><button type="button" onclick="this.closest('.we-des-row').remove(); syncWeTotalQty();" class="col-span-1 text-red-500 font-bold">&times;</button>`;
@@ -1245,7 +1062,6 @@
             box.innerText = '⚠️ Is Date aur Shift ki entry pehle se maujood hai!'; box.classList.toggle('hidden', !dup);
         }
         function openWorkerEntryMode() {
-            document.getElementById('login_screen').style.display = 'none';
             document.getElementById('worker_entry_screen').classList.remove('hidden');
             document.getElementById('we_date').valueAsDate = new Date();
             document.getElementById('we_shift').value = getAutoShift();
@@ -1255,10 +1071,28 @@
             refreshSelectors();
             let firstW = document.getElementById('we_worker')?.value;
             if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine');
-            else if (isCloudConfigured()) syncFromSheet(false);
             checkWorkerDupWarning();
         }
-        function closeWorkerEntryMode() { document.getElementById('worker_entry_screen').classList.add('hidden'); checkLogin(); }
+        function closeWorkerEntryMode() { document.getElementById('worker_entry_screen').classList.add('hidden'); }
+        function captureDisplayPhoto(e) {
+            let file = e.target.files[0]; if (!file) return;
+            let fr = new FileReader();
+            fr.onload = ev => {
+                let img = new Image();
+                img.onload = () => {
+                    let c = document.createElement('canvas'), s = img.width > 720 ? 720 / img.width : 1;
+                    c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    let thumb = c.toDataURL('image/jpeg', 0.62);
+                    document.getElementById('we_photo_thumb').value = thumb;
+                    let pv = document.getElementById('we_photo_preview'); pv.src = thumb; pv.classList.remove('hidden');
+                    document.getElementById('scan_status_msg').innerHTML = '<span class="text-emerald-700 font-bold">✅ Photo Proof Attached! Ab stitches bhar kar submit karein.</span>';
+                };
+                img.src = ev.target.result;
+            };
+            fr.readAsDataURL(file);
+            e.target.value = '';
+        }
         function submitWorkerPendingEntry(e) {
             e.preventDefault();
             let wId = document.getElementById('we_worker').value, date = document.getElementById('we_date').value, shift = document.getElementById('we_shift').value, qty = parseFloat(document.getElementById('we_qty').value) || 0;
@@ -1277,68 +1111,21 @@
                 submittedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
             };
             let hoNote = (document.getElementById('we_ho_note').value || '').trim(), hoRem = parseFloat(document.getElementById('we_ho_rem').value) || 0;
-            safeCloudMutate(data => {
+            mutateFloorDoc(data => {
                 data.pendingEntries.push(entry);
                 if (hoNote || hoRem > 0) data.handoverNotes.unshift({ id: 'HO_' + Date.now(), date, shift: shift === 'Day' ? 'Day → Night' : 'Night → Day', machineNo: entry.machineNo, design: desStr, remFrames: hoRem, note: hoNote || 'Next shift handover' });
-            }, '✅ Entry Manager ko Approval ke liye bhej di gayi!');
+            }, '✅ Entry Approval Ke Liye Bhej Di Gayi!');
             document.getElementById('we_qty').value = ''; document.getElementById('we_note').value = ''; document.getElementById('we_photo_thumb').value = ''; document.getElementById('we_photo_preview').classList.add('hidden');
             resetWeDesignRows();
-        }
-        async function scanMachineDisplay(e, isExtra = false) {
-            let file = e.target.files[0]; if (!file) return;
-            if (!isCloudConfigured()) { alert('Pehle Google Sheet Link set karein!'); e.target.value = ''; return; }
-            let btn = document.getElementById(isExtra ? 'scan_ex_btn_text' : 'scan_btn_text'), msg = document.getElementById('scan_status_msg');
-            if (btn) btn.innerText = '⏳ Padh Raha Hai...';
-            const cleanNum = v => { let s = String(v ?? '').replace(/[^\d.]/g, ''); return s ? parseFloat(s) : 0; };
-            try {
-                let { fullB64, thumb } = await new Promise((res, rej) => {
-                    let fr = new FileReader();
-                    fr.onload = ev => {
-                        let img = new Image();
-                        img.onload = () => {
-                            let c1 = document.createElement('canvas'), s1 = img.width > 1600 ? 1600/img.width : 1; c1.width = Math.round(img.width*s1); c1.height = Math.round(img.height*s1); c1.getContext('2d').drawImage(img,0,0,c1.width,c1.height);
-                            let c2 = document.createElement('canvas'), s2 = img.width > 950 ? 950/img.width : 1; c2.width = Math.round(img.width*s2); c2.height = Math.round(img.height*s2); c2.getContext('2d').drawImage(img,0,0,c2.width,c2.height);
-                            res({ fullB64: c1.toDataURL('image/jpeg', 0.92).split(',')[1], thumb: c2.toDataURL('image/jpeg', 0.82) });
-                        };
-                        img.onerror = rej; img.src = ev.target.result;
-                    };
-                    fr.onerror = rej; fr.readAsDataURL(file);
-                });
-                if (!isExtra && thumb) { document.getElementById('we_photo_thumb').value = thumb; let pv = document.getElementById('we_photo_preview'); pv.src = thumb; pv.classList.remove('hidden'); }
-                let resp = await fetch(getScriptUrl(), { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'scan_display', imageBase64: fullB64 }) });
-                let result = await resp.json();
-                if (result.status === 'ok' && result.data) {
-                    let d = result.data, items = Array.isArray(d.items) ? d.items.map(it => ({ design: String(it.design||'').trim(), frame: cleanNum(it.frame)||'', qty: cleanNum(it.qty)||'' })).filter(x => x.design||x.frame||x.qty) : [];
-                    let totSt = cleanNum(d.stitches) || items.reduce((s, i) => s + (parseFloat(i.qty)||0), 0);
-                    let totFr = cleanNum(d.frame) || items.reduce((s, i) => s + (parseFloat(i.frame)||0), 0);
-                    if (isExtra) { if (totSt) document.getElementById('we_ex_qty').value = totSt; if (totFr) document.getElementById('we_ex_frame').value = totFr; if (items.length) document.getElementById('we_ex_design').value = items.map(i=>i.design).join(', '); }
-                    else { if (items.length) resetWeDesignRows(items); else resetWeDesignRows([{ design: d.design||'', frame: totFr||'', qty: totSt||'' }]); if (totSt) document.getElementById('we_qty').value = totSt; if (msg) msg.innerHTML = `<span class="text-emerald-700 font-bold">✅ Scan Done! Stitches: ${totSt}</span>`; }
-                    showToast('✅ Display Scan Ho Gaya!');
-                } else throw new Error(result.message || 'Number nahi mila');
-            } catch (err) {
-                if (!isExtra && msg) msg.innerHTML = `<span class="text-red-600 font-bold">❌ Scan fail (Photo proof save ho gaya hai, number manually dalein)</span>`;
-            } finally {
-                if (btn) btn.innerText = isExtra ? '📷 Extra Display Scan Karein' : '📷 Machine Display Scan Karein';
-                e.target.value = '';
-            }
         }
 
         function showToast(m) { let t = document.getElementById('toast'); document.getElementById('toastMsg').innerText = m; t.classList.remove('opacity-0'); setTimeout(() => t.classList.add('opacity-0'), 2800); }
 
-        function initManagerApp() {
-            try { let cache = JSON.parse(localStorage.getItem('mgr_cache')); if (cache) applyCloudData(cache); } catch(e) {}
-            document.getElementById('work_date').valueAsDate = new Date();
-            document.getElementById('work_shift').value = getAutoShift();
-            refreshSelectors();
-            checkLogin();
-            renderCurrentView();
-            syncFromSheet(false);
-        }
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncFromSheet(false); });
+        document.getElementById('work_date').valueAsDate = new Date();
+        document.getElementById('work_shift').value = getAutoShift();
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => {});
         }
-        initManagerApp();
     </script>
 </body>
 </html>
