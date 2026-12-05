@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MD Manager — Mahi and Devansh co.</title>
+    <title>MD Floor & Manager — Mahi and Devansh co.</title>
     <link rel="icon" type="image/png" sizes="192x192" href="icon.png">
     <link rel="apple-touch-icon" href="icon.png">
     <link rel="manifest" href="manifest.json">
@@ -24,12 +24,146 @@
 </head>
 <body>
 
-    <!-- FIREBASE LOGIN SCREEN -->
-    <div id="login_screen" class="fixed inset-0 bg-indigo-950 z-[999] flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 text-center border border-indigo-200 my-auto">
-            <img src="logo.png" onerror="this.style.display='none'" class="w-36 h-auto mx-auto mb-3 object-contain" alt="Logo">
-            <h1 class="text-xl font-black text-indigo-950">Mahi and Devansh co.</h1>
-            <p class="text-xs font-bold text-amber-600 mb-4">Floor Manager App (Live Firebase)</p>
+    <!-- ========================================================= -->
+    <!-- OUTSIDE SCREEN: DIRECT WORKER PRODUCTION ENTRY (NO LOGIN) -->
+    <!-- ========================================================= -->
+    <div id="worker_entry_screen" class="min-h-screen bg-slate-100 pb-12">
+        <!-- WORKER TOP BAR WITH 3-LANGUAGE & CORNER MANAGER LOGIN -->
+        <div class="sticky top-0 z-40 bg-teal-800 text-white px-3 py-2.5 shadow-md">
+            <div class="max-w-2xl mx-auto flex flex-wrap justify-between items-center gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <img src="icon.png" onerror="this.style.display='none'" class="w-8 h-8 rounded-lg shadow object-cover shrink-0" alt="Icon">
+                    <div class="min-w-0">
+                        <div class="no-i18n font-black text-sm md:text-base truncate leading-tight">Mahi and Devansh co.</div>
+                        <div class="text-[10px] text-teal-200 font-bold truncate">Worker Production Entry (Approval)</div>
+                    </div>
+                </div>
+
+                <!-- RIGHT CORNER: 3-LANGUAGE + STATUS + MANAGER LOGIN -->
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <div class="no-i18n flex items-center bg-teal-950/80 p-0.5 rounded-lg border border-teal-600 text-[10px] font-black">
+                        <button type="button" onclick="setAppLanguage('en')" data-lang-btn="en" class="lang-btn px-1.5 py-1 rounded bg-amber-400 text-indigo-950">EN</button>
+                        <button type="button" onclick="setAppLanguage('hi')" data-lang-btn="hi" class="lang-btn px-1.5 py-1 rounded text-teal-100">हिं</button>
+                        <button type="button" onclick="setAppLanguage('gu')" data-lang-btn="gu" class="lang-btn px-1.5 py-1 rounded text-teal-100">ગુજ</button>
+                    </div>
+                    <button type="button" id="we_install_btn" onclick="triggerPwaInstall()" class="hidden bg-indigo-600 hover:bg-indigo-700 px-2 py-1.5 rounded-lg text-[11px] font-bold" title="Install App">
+                        <i class="fa-solid fa-download"></i>
+                    </button>
+                    <button type="button" onclick="forceReconnectLive()" class="sync-lbl-el no-i18n bg-teal-900 border border-teal-600 px-2 py-1.5 rounded-lg text-[10px] font-bold">⏳ Sync</button>
+                    <!-- CORNER MANAGER LOGIN BUTTON (SHOWN WHEN LOGGED OUT) -->
+                    <button type="button" id="we_mgr_login_btn" onclick="openManagerLoginModal()" class="bg-amber-500 hover:bg-amber-600 text-indigo-950 px-2.5 py-1.5 rounded-lg text-[11px] font-black shadow">
+                        <i class="fa-solid fa-user-tie mr-1"></i> Manager Login
+                    </button>
+                    <!-- BACK TO MANAGER PANEL BUTTON (SHOWN IF MANAGER OPENED WORKER MODE) -->
+                    <button type="button" id="we_back_mgr_btn" onclick="closeWorkerEntryMode()" class="hidden bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-black shadow">
+                        <i class="fa-solid fa-arrow-left mr-1"></i> Manager Panel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="max-w-lg mx-auto p-3">
+            <div id="we_empty_alert" class="hidden mb-3 bg-amber-50 border-2 border-amber-400 p-3 rounded-xl text-xs text-amber-950 font-semibold">
+                ⏳ Workers aur Machines load ho rahe hain... Agar list khali rahe toh Firebase Rules publish check karein.
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-xl border border-teal-200 overflow-hidden">
+                <form id="worker_only_form" onsubmit="submitWorkerPendingEntry(event)" class="p-4 space-y-3">
+                    <input type="hidden" id="we_photo_thumb">
+                    <div class="bg-indigo-50 border-2 border-dashed border-indigo-300 p-3 rounded-xl text-center">
+                        <label class="inline-flex items-center justify-center gap-2 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl cursor-pointer shadow text-sm">
+                            <i class="fa-solid fa-camera"></i>
+                            <span id="scan_btn_text">📷 Machine Display Photo Proof Lein</span>
+                            <input type="file" id="we_scan_input" accept="image/*" capture="environment" onchange="captureDisplayPhoto(event)" class="hidden">
+                        </label>
+                        <p id="scan_status_msg" class="text-[11px] text-indigo-700 font-semibold mt-1.5">Display ki photo khinche — approval ke liye clear proof save ho jayega</p>
+                        <img id="we_photo_preview" class="hidden mt-2 mx-auto max-h-36 rounded-lg border shadow-sm cursor-pointer" onclick="openPhotoZoom(this.src)" alt="Proof">
+                    </div>
+
+                    <div id="we_dup_warn" class="hidden bg-red-50 border-2 border-red-300 text-red-700 p-2.5 rounded-xl text-xs font-bold"></div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div><label class="block text-xs font-bold mb-1">Date *</label><input type="date" id="we_date" onchange="checkWorkerDupWarning()" required class="w-full border p-2.5 rounded-lg bg-slate-50 font-bold text-sm"></div>
+                        <div><label class="block text-xs font-bold mb-1">Shift *</label><select id="we_shift" onchange="checkWorkerDupWarning()" class="w-full border p-2.5 rounded-lg bg-indigo-50 font-bold text-sm"><option value="Day">☀️ Day Shift</option><option value="Night">🌙 Night Shift</option></select></div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold mb-1">Apna Naam / ID Chunein *</label>
+                        <input type="text" id="we_worker_search" onkeyup="filterWeWorkerSelect(this.value)" placeholder="🔍 Apna Naam ya ID likhein..." class="w-full border border-b-0 border-indigo-300 p-2 rounded-t-lg bg-white text-xs font-semibold outline-none">
+                        <select id="we_worker" onchange="applyWorkerDefaultMachine(this.value, 'we_machno', 'we_machine'); checkWorkerDupWarning();" required class="no-i18n w-full border border-indigo-300 p-2.5 rounded-b-lg bg-indigo-50/50 font-bold text-sm"></select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div><label class="block text-xs font-bold text-teal-800 mb-1">Machine No. *</label><select id="we_machno" onchange="autoSelectMachineType('we_machno', 'we_machine')" required class="no-i18n w-full border border-teal-300 p-2.5 rounded-lg bg-teal-50 font-bold text-sm"></select></div>
+                        <div><label class="block text-xs font-bold mb-1">Machine Type *</label><select id="we_machine" required class="no-i18n w-full border p-2.5 rounded-lg bg-slate-50 font-semibold text-sm"></select></div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-purple-800 mb-1">Running Lot No. (Optional)</label>
+                        <select id="we_lot_sel" onchange="onWeLotSelect(this.value)" class="no-i18n w-full border border-purple-200 p-2 rounded-lg bg-purple-50/50 font-bold text-xs"></select>
+                    </div>
+
+                    <div class="bg-slate-50 border border-indigo-200 p-3 rounded-xl space-y-2">
+                        <div class="flex justify-between items-center border-b border-indigo-100 pb-1.5">
+                            <span class="text-xs font-bold text-indigo-800">Design-Wise Frame & Stitches</span>
+                            <button type="button" onclick="addWeDesignRow()" class="bg-indigo-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold">+ Add Design</button>
+                        </div>
+                        <div id="we_design_rows" class="space-y-2"></div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-800 mb-1">Total Stitches / Hours *</label>
+                        <input type="number" step="any" id="we_qty" required placeholder="Stitches dalein..." class="w-full border-2 border-emerald-400 p-3 rounded-xl bg-emerald-50 font-black text-lg text-emerald-900">
+                    </div>
+
+                    <div class="bg-amber-50 border-2 border-amber-200 p-3 rounded-xl">
+                        <label class="flex items-center gap-2 cursor-pointer font-bold text-amber-900 text-xs select-none">
+                            <input type="checkbox" id="we_has_extra" onchange="document.getElementById('we_extra_box').classList.toggle('hidden', !this.checked)" class="w-4 h-4 accent-amber-600">
+                            <span>➕ Extra Machine Chalayi Hai? (Optional)</span>
+                        </label>
+                        <div id="we_extra_box" class="hidden space-y-2 mt-3 pt-2 border-t border-amber-200">
+                            <div class="grid grid-cols-2 gap-2">
+                                <select id="we_ex_machno" onchange="autoSelectMachineType('we_ex_machno', 'we_ex_machine')" class="no-i18n border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold"></select>
+                                <select id="we_ex_machine" class="no-i18n border border-amber-300 p-2 rounded-lg bg-white text-xs font-semibold"></select>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="text" id="we_ex_design" list="base_designs_list" placeholder="Extra Design" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold">
+                                <input type="number" id="we_ex_frame" placeholder="Extra Frame" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold">
+                            </div>
+                            <input type="number" step="any" id="we_ex_qty" placeholder="Extra Stitches / Hours..." class="w-full border border-amber-400 p-2.5 rounded-lg bg-white font-black text-sm text-amber-900">
+                        </div>
+                    </div>
+
+                    <div class="bg-sky-50 border border-sky-200 p-3 rounded-xl space-y-2">
+                        <div class="text-xs font-bold text-sky-900">🔁 Agli Shift Handover Note (Optional)</div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <input type="number" id="we_ho_rem" placeholder="Baki Frame" class="col-span-1 border border-sky-200 p-2 rounded-lg bg-white text-xs font-bold">
+                            <input type="text" id="we_ho_note" placeholder="Dhaga/Needle/Machine issue..." class="col-span-2 border border-sky-200 p-2 rounded-lg bg-white text-xs">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold mb-1">Note (Optional)</label>
+                        <input type="text" id="we_note" placeholder="Koi remark ho toh likhein..." class="w-full border p-2.5 rounded-lg bg-slate-50 text-sm">
+                    </div>
+
+                    <button type="submit" id="we_submit_btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl shadow-lg text-base">
+                        <i class="fa-solid fa-paper-plane mr-1"></i> Approval Ke Liye Bhejein
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MANAGER LOGIN MODAL (OPENS FROM TOP-RIGHT CORNER BUTTON)  -->
+    <!-- ========================================================= -->
+    <div id="login_modal" class="modal fixed inset-0 bg-indigo-950/85 z-[999] items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 text-center border border-indigo-200 my-auto relative">
+            <button type="button" onclick="closeModal('login_modal')" class="absolute top-3.5 right-4 text-slate-400 hover:text-red-500 text-2xl font-black">&times;</button>
+            <img src="logo.png" onerror="this.style.display='none'" class="w-32 h-auto mx-auto mb-2.5 object-contain" alt="Logo">
+            <h1 class="no-i18n text-xl font-black text-indigo-950">Mahi and Devansh co.</h1>
+            <p class="text-xs font-bold text-amber-600 mb-4">Floor Manager Login (Live Firebase)</p>
 
             <form onsubmit="handleFirebaseLogin(event)" class="space-y-3 text-left">
                 <div>
@@ -38,7 +172,7 @@
                 </div>
                 <div>
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Manager Password</label>
-                    <input type="password" id="mgr_pass_inp" placeholder="Firebase Password dalein..." required autofocus class="w-full border-2 border-amber-300 focus:border-amber-600 p-3 rounded-xl text-center text-base font-bold tracking-widest outline-none bg-amber-50/40">
+                    <input type="password" id="mgr_pass_inp" placeholder="Firebase Password dalein..." required class="w-full border-2 border-amber-300 focus:border-amber-600 p-3 rounded-xl text-center text-base font-bold tracking-widest outline-none bg-amber-50/40">
                 </div>
                 <div id="login_err" class="hidden text-xs font-bold text-red-600 bg-red-50 p-2.5 rounded-lg border border-red-200 text-center"></div>
                 <button type="submit" id="login_btn" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-black py-3.5 rounded-xl shadow-lg text-sm transition">
@@ -46,326 +180,255 @@
                 </button>
             </form>
 
-            <div class="mt-4 pt-3 border-t border-slate-200 space-y-2">
-                <button type="button" id="login_install_btn" onclick="triggerPwaInstall()" class="hidden w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 rounded-xl shadow transition text-xs">
-                    <i class="fa-solid fa-download mr-1"></i> Phone Mein App Install Karein
-                </button>
-                <div class="text-[10px] font-bold text-emerald-700">🔒 Secured by Firebase Cloud</div>
-            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-200 text-[10px] font-bold text-emerald-700">🔒 Secured by Firebase Cloud</div>
         </div>
     </div>
 
-    <!-- MACHINE WORKER STITCH ENTRY SCREEN -->
-    <div id="worker_entry_screen" class="hidden fixed inset-0 bg-slate-100 z-[998] overflow-y-auto p-3 pb-20">
-        <div class="max-w-lg mx-auto bg-white rounded-2xl shadow-xl border border-teal-200 overflow-hidden my-2">
-            <div class="bg-teal-700 text-white p-4 flex justify-between items-center">
-                <div>
-                    <h2 class="font-black text-lg">Mahi and Devansh co.</h2>
-                    <p class="text-xs text-teal-100">Machine Worker Stitch Entry (Approval ke liye)</p>
-                </div>
-                <button type="button" onclick="closeWorkerEntryMode()" class="bg-teal-950 px-3 py-1.5 rounded-lg text-xs font-bold"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button>
-            </div>
-            <form id="worker_only_form" onsubmit="submitWorkerPendingEntry(event)" class="p-4 space-y-3">
-                <input type="hidden" id="we_photo_thumb">
-                <div class="bg-indigo-50 border-2 border-dashed border-indigo-300 p-3 rounded-xl text-center">
-                    <label class="inline-flex items-center justify-center gap-2 w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl cursor-pointer shadow text-sm">
-                        <i class="fa-solid fa-camera"></i>
-                        <span id="scan_btn_text">📷 Machine Display Photo Proof Lein</span>
-                        <input type="file" id="we_scan_input" accept="image/*" capture="environment" onchange="captureDisplayPhoto(event)" class="hidden">
-                    </label>
-                    <p id="scan_status_msg" class="text-[11px] text-indigo-700 font-semibold mt-1.5">Display ki photo khinche — approval ke liye clear proof save ho jayega</p>
-                    <img id="we_photo_preview" class="hidden mt-2 mx-auto max-h-36 rounded-lg border shadow-sm cursor-pointer" onclick="openPhotoZoom(this.src)" alt="Proof">
-                </div>
-
-                <div id="we_dup_warn" class="hidden bg-red-50 border-2 border-red-300 text-red-700 p-2.5 rounded-xl text-xs font-bold"></div>
-
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div><label class="block text-xs font-bold mb-1">Date *</label><input type="date" id="we_date" onchange="checkWorkerDupWarning()" required class="w-full border p-2.5 rounded-lg bg-slate-50 font-bold text-sm"></div>
-                    <div><label class="block text-xs font-bold mb-1">Shift *</label><select id="we_shift" onchange="checkWorkerDupWarning()" class="w-full border p-2.5 rounded-lg bg-indigo-50 font-bold text-sm"><option value="Day">☀️ Day Shift</option><option value="Night">🌙 Night Shift</option></select></div>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold mb-1">Apna Naam / ID Chunein *</label>
-                    <select id="we_worker" onchange="applyWorkerDefaultMachine(this.value, 'we_machno', 'we_machine'); checkWorkerDupWarning();" required class="w-full border border-indigo-300 p-2.5 rounded-lg bg-indigo-50/50 font-bold text-sm"></select>
-                </div>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div><label class="block text-xs font-bold text-teal-800 mb-1">Machine No. *</label><select id="we_machno" onchange="autoSelectMachineType('we_machno', 'we_machine')" required class="w-full border border-teal-300 p-2.5 rounded-lg bg-teal-50 font-bold text-sm"></select></div>
-                    <div><label class="block text-xs font-bold mb-1">Machine Type *</label><select id="we_machine" required class="w-full border p-2.5 rounded-lg bg-slate-50 font-semibold text-sm"></select></div>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-purple-800 mb-1">Running Lot No. (Optional)</label>
-                    <select id="we_lot_sel" onchange="onWeLotSelect(this.value)" class="w-full border border-purple-200 p-2 rounded-lg bg-purple-50/50 font-bold text-xs"></select>
-                </div>
-                <div class="bg-slate-50 border border-indigo-200 p-3 rounded-xl space-y-2">
-                    <div class="flex justify-between items-center border-b border-indigo-100 pb-1.5">
-                        <span class="text-xs font-bold text-indigo-800">Design-Wise Frame & Stitches</span>
-                        <button type="button" onclick="addWeDesignRow()" class="bg-indigo-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold">+ Add Design</button>
+    <!-- ========================================================= -->
+    <!-- LOGGED-IN MANAGER PANEL SHELL                             -->
+    <!-- ========================================================= -->
+    <div id="manager_app_shell" class="hidden">
+        <!-- TOP STICKY HEADER -->
+        <header class="sticky top-0 z-40 bg-indigo-950 text-white px-3.5 py-2.5 shadow-md">
+            <div class="w-full flex flex-wrap justify-between items-center gap-2">
+                <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="openView('v_home')">
+                    <img src="icon.png" onerror="this.style.display='none'" class="w-8 h-8 rounded-lg shadow object-cover shrink-0" alt="Icon">
+                    <div class="min-w-0">
+                        <div class="no-i18n font-black text-sm md:text-base truncate leading-tight">Mahi & Devansh — Manager</div>
+                        <div class="no-i18n text-[10px] text-amber-300 font-bold" id="hdr_date_shift">Floor Operations</div>
                     </div>
-                    <div id="we_design_rows" class="space-y-2"></div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-emerald-800 mb-1">Total Stitches / Hours *</label>
-                    <input type="number" step="any" id="we_qty" required placeholder="Stitches dalein..." class="w-full border-2 border-emerald-400 p-3 rounded-xl bg-emerald-50 font-black text-lg text-emerald-900">
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <!-- 3-LANGUAGE SWITCHER IN MANAGER HEADER -->
+                    <div class="no-i18n flex items-center bg-indigo-900 p-0.5 rounded-lg border border-indigo-700 text-[10px] font-black">
+                        <button type="button" onclick="setAppLanguage('en')" data-lang-btn="en" class="lang-btn px-1.5 py-1 rounded bg-amber-400 text-indigo-950">EN</button>
+                        <button type="button" onclick="setAppLanguage('hi')" data-lang-btn="hi" class="lang-btn px-1.5 py-1 rounded text-indigo-200">हिं</button>
+                        <button type="button" onclick="setAppLanguage('gu')" data-lang-btn="gu" class="lang-btn px-1.5 py-1 rounded text-indigo-200">ગુજ</button>
+                    </div>
+                    <button id="hdr_install_btn" onclick="triggerPwaInstall()" class="hidden bg-emerald-600 hover:bg-emerald-700 px-2 py-1.5 rounded-lg text-[11px] font-bold">
+                        <i class="fa-solid fa-download"></i>
+                    </button>
+                    <button onclick="openWorkerEntryMode()" class="bg-teal-600 hover:bg-teal-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold" title="Worker Stitch Entry">
+                        <i class="fa-solid fa-helmet-safety"></i>
+                    </button>
+                    <button type="button" onclick="forceReconnectLive()" class="sync-lbl-el no-i18n bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2 py-1.5 rounded-lg text-[10px] font-bold" title="Tap to refresh live">⏳ Sync</button>
+                    <button onclick="logoutManager()" class="bg-red-600 hover:bg-red-700 px-2.5 py-1.5 rounded-lg text-xs font-bold" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></button>
                 </div>
-                <div class="bg-amber-50 border-2 border-amber-200 p-3 rounded-xl">
-                    <label class="flex items-center gap-2 cursor-pointer font-bold text-amber-900 text-xs select-none">
-                        <input type="checkbox" id="we_has_extra" onchange="document.getElementById('we_extra_box').classList.toggle('hidden', !this.checked)" class="w-4 h-4 accent-amber-600">
-                        <span>➕ Extra Machine Chalayi Hai? (Optional)</span>
-                    </label>
-                    <div id="we_extra_box" class="hidden space-y-2 mt-3 pt-2 border-t border-amber-200">
-                        <div class="grid grid-cols-2 gap-2">
-                            <select id="we_ex_machno" onchange="autoSelectMachineType('we_ex_machno', 'we_ex_machine')" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold"></select>
-                            <select id="we_ex_machine" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-semibold"></select>
+            </div>
+        </header>
+
+        <main class="w-full p-3 md:px-6 md:py-4 space-y-4">
+
+            <!-- DATE & SHIFT QUICK BAR -->
+            <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="shiftWorkDate(-1)" class="px-2.5 py-2 bg-slate-100 rounded-lg text-xs font-bold border"><i class="fa-solid fa-chevron-left"></i></button>
+                    <input type="date" id="work_date" onchange="renderCurrentView()" class="border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 rounded-lg font-bold text-xs md:text-sm">
+                    <button type="button" onclick="shiftWorkDate(1)" class="px-2.5 py-2 bg-slate-100 rounded-lg text-xs font-bold border"><i class="fa-solid fa-chevron-right"></i></button>
+                    <button type="button" onclick="setWorkToday()" class="bg-indigo-100 text-indigo-800 px-2.5 py-2 rounded-lg text-xs font-bold">Aaj</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="work_shift" onchange="renderCurrentView()" class="border border-amber-300 bg-amber-50 px-3 py-1.5 rounded-lg font-bold text-xs md:text-sm text-amber-950">
+                        <option value="ALL">☀️🌙 Day + Night (All)</option>
+                        <option value="Day">☀️ Day Shift</option>
+                        <option value="Night">🌙 Night Shift</option>
+                    </select>
+                    <button type="button" onclick="sendOwnerDailyWhatsApp()" class="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg text-xs font-bold shadow-sm">
+                        <i class="fa-brands fa-whatsapp mr-1"></i> Owner Report
+                    </button>
+                </div>
+            </div>
+
+            <!-- VIEW 1: MANAGER HOME -->
+            <section id="v_home" class="view-sec active space-y-4">
+                <div class="bg-gradient-to-r from-indigo-900 to-indigo-700 text-white p-4 rounded-2xl shadow-md">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                        <div>
+                            <div class="text-xs font-bold text-indigo-200 uppercase tracking-wider">Aaj Ka Live Floor Status</div>
+                            <div id="home_sync_counts" class="no-i18n text-[11px] text-emerald-300 font-bold mt-0.5">Firebase Connecting...</div>
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input type="text" id="we_ex_design" list="base_designs_list" placeholder="Extra Design" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold">
-                            <input type="number" id="we_ex_frame" placeholder="Extra Frame" class="border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold">
-                        </div>
-                        <input type="number" step="any" id="we_ex_qty" placeholder="Extra Stitches / Hours..." class="w-full border border-amber-400 p-2.5 rounded-lg bg-white font-black text-sm text-amber-900">
+                        <span id="home_shift_pill" class="bg-white/20 px-2.5 py-0.5 rounded-full text-xs font-bold">☀️🌙 All Shifts</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 bg-white/10 p-3 rounded-xl text-center">
+                        <div><div class="text-[10px] text-indigo-200">Haziri (Present)</div><div id="kpi_present" class="no-i18n text-xl font-black">0 / 0</div></div>
+                        <div><div class="text-[10px] text-indigo-200">Total Stitches</div><div id="kpi_stitches" class="no-i18n text-xl font-black">0</div></div>
+                        <div><div class="text-[10px] text-indigo-200">Total Frames</div><div id="kpi_frames" class="no-i18n text-xl font-black">0</div></div>
                     </div>
                 </div>
-                <div class="bg-sky-50 border border-sky-200 p-3 rounded-xl space-y-2">
-                    <div class="text-xs font-bold text-sky-900">🔁 Agli Shift Handover Note (Optional)</div>
-                    <div class="grid grid-cols-3 gap-2">
-                        <input type="number" id="we_ho_rem" placeholder="Baki Frame" class="col-span-1 border border-sky-200 p-2 rounded-lg bg-white text-xs font-bold">
-                        <input type="text" id="we_ho_note" placeholder="Dhaga/Needle/Machine issue..." class="col-span-2 border border-sky-200 p-2 rounded-lg bg-white text-xs">
+
+                <div id="empty_data_alert" class="hidden bg-amber-50 border-2 border-amber-400 p-3.5 rounded-2xl text-xs text-amber-950">
+                    <b>⏳ Firebase mein Workers/Machines ka intezar hai!</b> Owner App khol kar ek baar apna data Firebase par upload karein.
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    <button type="button" onclick="openView('v_approvals')" class="bg-white hover:bg-amber-50 p-4 rounded-2xl shadow-sm border-2 border-amber-200 text-left relative transition active:scale-[0.98]">
+                        <span id="tile_app_badge" class="hidden no-i18n absolute top-3 right-3 bg-red-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full shadow">0</span>
+                        <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-bell"></i></div>
+                        <div class="font-black text-sm md:text-base text-slate-800">Approvals (Manjuri)</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Worker photo dekhein & 1-click approve</div>
+                    </button>
+
+                    <button type="button" onclick="openView('v_machines')" class="bg-white hover:bg-teal-50 p-4 rounded-2xl shadow-sm border-2 border-teal-200 text-left relative transition active:scale-[0.98]">
+                        <span id="tile_mc_badge" class="no-i18n absolute top-3 right-3 bg-teal-100 text-teal-800 text-[10px] font-black px-2 py-0.5 rounded-full">0/0</span>
+                        <div class="w-11 h-11 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-microchip"></i></div>
+                        <div class="font-black text-sm md:text-base text-slate-800">Machine Grid</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">🟢Done 🔴Baki — Tap for History / Entry</div>
+                    </button>
+
+                    <button type="button" onclick="openView('v_haziri')" class="bg-white hover:bg-indigo-50 p-4 rounded-2xl shadow-sm border-2 border-indigo-200 text-left relative transition active:scale-[0.98]">
+                        <span id="tile_pend_badge" class="hidden absolute top-3 right-3 bg-orange-500 text-white text-xs font-black px-2 py-0.5 rounded-full">0 Baki</span>
+                        <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-user-check"></i></div>
+                        <div class="font-black text-sm md:text-base text-slate-800">Baki Haziri (1-Tap)</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Fixed staff 1-tap & Machine entry</div>
+                    </button>
+
+                    <button type="button" onclick="openView('v_maint')" class="bg-white hover:bg-rose-50 p-4 rounded-2xl shadow-sm border-2 border-rose-200 text-left relative transition active:scale-[0.98]">
+                        <span id="tile_stop_badge" class="hidden absolute top-3 right-3 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">0 Band</span>
+                        <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-wrench"></i></div>
+                        <div class="font-black text-sm md:text-base text-slate-800">Machine Band Log</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Belt, Needle, Motor repair likhein</div>
+                    </button>
+
+                    <button type="button" onclick="openView('v_handover')" class="bg-white hover:bg-sky-50 p-4 rounded-2xl shadow-sm border-2 border-sky-200 text-left transition active:scale-[0.98]">
+                        <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-repeat"></i></div>
+                        <div class="font-black text-sm md:text-base text-slate-800">Shift Handover</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Agli shift ke liye baki frame & note</div>
+                    </button>
+
+                    <button type="button" onclick="openView('v_today')" class="bg-white hover:bg-emerald-50 p-4 rounded-2xl shadow-sm border-2 border-emerald-200 text-left transition active:scale-[0.98]">
+                        <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-clipboard-list"></i></div>
+                        <div class="font-black text-sm md:text-base text-slate-800">Aaj Ka Kaam & Notes</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Saved list aur worker search dekhein</div>
+                    </button>
+                </div>
+            </section>
+
+            <!-- VIEW 2: APPROVALS -->
+            <section id="v_approvals" class="view-sec space-y-3">
+                <div class="flex justify-between items-center">
+                    <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                    <h2 class="font-black text-base text-amber-900">🔔 Pending Worker Approvals</h2>
+                    <button type="button" onclick="openWorkerEntryMode()" class="bg-teal-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">+ Worker Entry</button>
+                </div>
+                <div id="mgr_approvals_list" class="space-y-3"></div>
+            </section>
+
+            <!-- VIEW 3: LIVE MACHINE GRID (RED=BAKI, GREEN=DONE + HISTORY) -->
+            <section id="v_machines" class="view-sec space-y-3">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                    <div class="text-center">
+                        <h2 class="font-black text-base text-teal-900">🏭 Machine Grid</h2>
+                        <div id="mgr_grid_counts" class="text-[11px] font-bold text-slate-600">🟢 Done: 0 • 🔴 Baki: 0</div>
                     </div>
+                    <span class="text-[10px] font-bold text-slate-500">🟢Done 🔴Baki</span>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold mb-1">Note (Optional)</label>
-                    <input type="text" id="we_note" placeholder="Koi remark ho toh likhein..." class="w-full border p-2.5 rounded-lg bg-slate-50 text-sm">
+                <div id="mgr_machine_grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
+            </section>
+
+            <!-- VIEW 4: BAKI HAZIRI & 1-TAP ROLL CALL -->
+            <section id="v_haziri" class="view-sec space-y-4">
+                <div class="flex justify-between items-center">
+                    <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                    <h2 class="font-black text-base text-indigo-900">⚠️ Baki Haziri (1-Tap)</h2>
+                    <button type="button" onclick="openQuickEntryModal()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">+ Nayi Entry</button>
                 </div>
-                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl shadow-lg text-base">
-                    <i class="fa-solid fa-paper-plane mr-1"></i> Approval Ke Liye Bhejein
-                </button>
-            </form>
-        </div>
-    </div>
+                <div id="mgr_pending_rollcall" class="space-y-4"></div>
+            </section>
 
-    <!-- TOP STICKY HEADER -->
-    <header class="sticky top-0 z-40 bg-indigo-950 text-white px-3.5 py-3 shadow-md">
-        <div class="w-full flex justify-between items-center gap-2">
-            <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="openView('v_home')">
-                <img src="icon.png" onerror="this.style.display='none'" class="w-8 h-8 rounded-lg shadow object-cover shrink-0" alt="Icon">
-                <div class="min-w-0">
-                    <div class="font-black text-sm md:text-base truncate leading-tight">Mahi & Devansh — Manager</div>
-                    <div class="text-[10px] text-amber-300 font-bold" id="hdr_date_shift">Floor Operations</div>
+            <!-- VIEW 5: MACHINE BAND / MAINTENANCE LOG -->
+            <section id="v_maint" class="view-sec space-y-4">
+                <div class="flex justify-between items-center">
+                    <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                    <h2 class="font-black text-base text-rose-900">🔧 Machine Band / Repair Log</h2>
+                    <span></span>
                 </div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-                <button id="hdr_install_btn" onclick="triggerPwaInstall()" class="hidden bg-emerald-600 hover:bg-emerald-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold">
-                    <i class="fa-solid fa-download mr-1"></i> Install
-                </button>
-                <button onclick="openWorkerEntryMode()" class="bg-teal-600 hover:bg-teal-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold" title="Worker Stitch Entry">
-                    <i class="fa-solid fa-helmet-safety"></i>
-                </button>
-                <button type="button" onclick="forceReconnectLive()" id="sync_lbl" class="bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold" title="Tap to refresh live">⏳ Sync</button>
-                <button onclick="logoutManager()" class="bg-red-600 hover:bg-red-700 px-2.5 py-1.5 rounded-lg text-xs font-bold" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></button>
-            </div>
-        </div>
-    </header>
-
-    <main class="w-full p-3 md:px-6 md:py-4 space-y-4">
-
-        <!-- DATE & SHIFT QUICK BAR -->
-        <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5">
-                <button type="button" onclick="shiftWorkDate(-1)" class="px-2.5 py-2 bg-slate-100 rounded-lg text-xs font-bold border"><i class="fa-solid fa-chevron-left"></i></button>
-                <input type="date" id="work_date" onchange="renderCurrentView()" class="border border-indigo-300 bg-indigo-50 px-2.5 py-1.5 rounded-lg font-bold text-xs md:text-sm">
-                <button type="button" onclick="shiftWorkDate(1)" class="px-2.5 py-2 bg-slate-100 rounded-lg text-xs font-bold border"><i class="fa-solid fa-chevron-right"></i></button>
-                <button type="button" onclick="setWorkToday()" class="bg-indigo-100 text-indigo-800 px-2.5 py-2 rounded-lg text-xs font-bold">Aaj</button>
-            </div>
-            <div class="flex items-center gap-2">
-                <select id="work_shift" onchange="renderCurrentView()" class="border border-amber-300 bg-amber-50 px-3 py-1.5 rounded-lg font-bold text-xs md:text-sm text-amber-950">
-                    <option value="ALL">☀️🌙 Day + Night (All)</option>
-                    <option value="Day">☀️ Day Shift</option>
-                    <option value="Night">🌙 Night Shift</option>
-                </select>
-                <button type="button" onclick="sendOwnerDailyWhatsApp()" class="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded-lg text-xs font-bold shadow-sm">
-                    <i class="fa-brands fa-whatsapp mr-1"></i> Owner Report
-                </button>
-            </div>
-        </div>
-
-        <!-- VIEW 1: MANAGER HOME -->
-        <section id="v_home" class="view-sec active space-y-4">
-            <div class="bg-gradient-to-r from-indigo-900 to-indigo-700 text-white p-4 rounded-2xl shadow-md">
-                <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                <form onsubmit="saveMaintenance(event)" class="bg-white p-4 rounded-2xl shadow-sm border border-rose-200 space-y-3 text-xs">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                        <div><label class="block font-bold mb-1">Machine No. *</label><select id="mt_machno" required class="no-i18n w-full border border-rose-300 p-2.5 rounded-lg bg-rose-50/40 font-bold"></select></div>
+                        <div><label class="block font-bold mb-1">Status</label><select id="mt_status" class="w-full border p-2.5 rounded-lg font-bold"><option value="Stopped">🔴 Band Hai</option><option value="Fixed">🟢 Chalu Ho Gayi</option></select></div>
+                        <div><label class="block font-bold mb-1">Band Time (Hrs)</label><input type="number" step="any" id="mt_hrs" placeholder="e.g. 1.5" class="w-full border p-2.5 rounded-lg font-bold"></div>
+                        <div><label class="block font-bold mb-1">Mechanic / Part</label><input type="text" id="mt_mech" placeholder="Optional" class="w-full border p-2.5 rounded-lg"></div>
+                    </div>
                     <div>
-                        <div class="text-xs font-bold text-indigo-200 uppercase tracking-wider">Aaj Ka Live Floor Status</div>
-                        <div id="home_sync_counts" class="text-[11px] text-emerald-300 font-bold mt-0.5">Firebase Connecting...</div>
+                        <label class="block font-bold mb-1">Karan (1-Tap ya Mic se bolein) *</label>
+                        <div class="flex flex-wrap gap-1.5 mb-2">
+                            <button type="button" onclick="appendChip('mt_reason','Dhaga Cut')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Dhaga Cut</button>
+                            <button type="button" onclick="appendChip('mt_reason','Needle / Hook')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Needle / Hook</button>
+                            <button type="button" onclick="appendChip('mt_reason','Belt / Motor')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Belt / Motor</button>
+                            <button type="button" onclick="appendChip('mt_reason','Sensor Issue')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Sensor Issue</button>
+                            <button type="button" onclick="appendChip('mt_reason','Design Change')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Design Change</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="mt_reason" required placeholder="Machine band hone ka karan likhein..." class="flex-1 border border-rose-300 p-2.5 rounded-lg">
+                            <button type="button" onclick="startVoice('mt_reason')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold" title="Bol kar likhein"><i class="fa-solid fa-microphone"></i></button>
+                        </div>
                     </div>
-                    <span id="home_shift_pill" class="bg-white/20 px-2.5 py-0.5 rounded-full text-xs font-bold">☀️🌙 All Shifts</span>
+                    <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-black py-3 rounded-xl shadow text-sm">Save Machine Log</button>
+                </form>
+                <div id="mgr_maint_list" class="space-y-2.5"></div>
+            </section>
+
+            <!-- VIEW 6: SHIFT HANDOVER NOTES -->
+            <section id="v_handover" class="view-sec space-y-4">
+                <div class="flex justify-between items-center">
+                    <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                    <h2 class="font-black text-base text-sky-900">🔁 Shift Handover Notes</h2>
+                    <span></span>
                 </div>
-                <div class="grid grid-cols-3 gap-2 bg-white/10 p-3 rounded-xl text-center">
-                    <div><div class="text-[10px] text-indigo-200">Haziri (Present)</div><div id="kpi_present" class="text-xl font-black">0 / 0</div></div>
-                    <div><div class="text-[10px] text-indigo-200">Total Stitches</div><div id="kpi_stitches" class="text-xl font-black">0</div></div>
-                    <div><div class="text-[10px] text-indigo-200">Total Frames</div><div id="kpi_frames" class="text-xl font-black">0</div></div>
-                </div>
-            </div>
-
-            <div id="empty_data_alert" class="hidden bg-amber-50 border-2 border-amber-400 p-3.5 rounded-2xl text-xs text-amber-950">
-                <b>⏳ Firebase mein Workers/Machines ka intezar hai!</b> Owner App khol kar ek baar apna data Firebase par upload karein — yahan 1 second mein sabhi workers aur machines apne aap aa jayenge.
-            </div>
-
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
-                <button type="button" onclick="openView('v_approvals')" class="bg-white hover:bg-amber-50 p-4 rounded-2xl shadow-sm border-2 border-amber-200 text-left relative transition active:scale-[0.98]">
-                    <span id="tile_app_badge" class="hidden absolute top-3 right-3 bg-red-600 text-white text-xs font-black px-2.5 py-0.5 rounded-full shadow">0</span>
-                    <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-bell"></i></div>
-                    <div class="font-black text-sm md:text-base text-slate-800">Approvals (Manjuri)</div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">Worker photo dekhein & 1-click approve</div>
-                </button>
-
-                <button type="button" onclick="openView('v_machines')" class="bg-white hover:bg-teal-50 p-4 rounded-2xl shadow-sm border-2 border-teal-200 text-left relative transition active:scale-[0.98]">
-                    <span id="tile_mc_badge" class="absolute top-3 right-3 bg-teal-100 text-teal-800 text-[10px] font-black px-2 py-0.5 rounded-full">0/0</span>
-                    <div class="w-11 h-11 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-microchip"></i></div>
-                    <div class="font-black text-sm md:text-base text-slate-800">Machine Grid</div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">🟢Done 🔴Baki — Tap for History / Entry</div>
-                </button>
-
-                <button type="button" onclick="openView('v_haziri')" class="bg-white hover:bg-indigo-50 p-4 rounded-2xl shadow-sm border-2 border-indigo-200 text-left relative transition active:scale-[0.98]">
-                    <span id="tile_pend_badge" class="hidden absolute top-3 right-3 bg-orange-500 text-white text-xs font-black px-2 py-0.5 rounded-full">0 Baki</span>
-                    <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-user-check"></i></div>
-                    <div class="font-black text-sm md:text-base text-slate-800">Baki Haziri (1-Tap)</div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">Fixed staff 1-tap & Machine entry</div>
-                </button>
-
-                <button type="button" onclick="openView('v_maint')" class="bg-white hover:bg-rose-50 p-4 rounded-2xl shadow-sm border-2 border-rose-200 text-left relative transition active:scale-[0.98]">
-                    <span id="tile_stop_badge" class="hidden absolute top-3 right-3 bg-red-600 text-white text-[10px] font-black px-2 py-0.5 rounded-full">0 Band</span>
-                    <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-wrench"></i></div>
-                    <div class="font-black text-sm md:text-base text-slate-800">Machine Band Log</div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">Belt, Needle, Motor repair likhein</div>
-                </button>
-
-                <button type="button" onclick="openView('v_handover')" class="bg-white hover:bg-sky-50 p-4 rounded-2xl shadow-sm border-2 border-sky-200 text-left transition active:scale-[0.98]">
-                    <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-repeat"></i></div>
-                    <div class="font-black text-sm md:text-base text-slate-800">Shift Handover</div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">Agli shift ke liye baki frame & note</div>
-                </button>
-
-                <button type="button" onclick="openView('v_today')" class="bg-white hover:bg-emerald-50 p-4 rounded-2xl shadow-sm border-2 border-emerald-200 text-left transition active:scale-[0.98]">
-                    <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-clipboard-list"></i></div>
-                    <div class="font-black text-sm md:text-base text-slate-800">Aaj Ka Kaam & Notes</div>
-                    <div class="text-[11px] text-slate-500 mt-0.5">Saved list aur worker search dekhein</div>
-                </button>
-            </div>
-        </section>
-
-        <!-- VIEW 2: APPROVALS -->
-        <section id="v_approvals" class="view-sec space-y-3">
-            <div class="flex justify-between items-center">
-                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
-                <h2 class="font-black text-base text-amber-900">🔔 Pending Worker Approvals</h2>
-                <button type="button" onclick="openWorkerEntryMode()" class="bg-teal-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">+ Worker Entry</button>
-            </div>
-            <div id="mgr_approvals_list" class="space-y-3"></div>
-        </section>
-
-        <!-- VIEW 3: LIVE MACHINE GRID (RED=BAKI, GREEN=DONE + HISTORY) -->
-        <section id="v_machines" class="view-sec space-y-3">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
-                <div class="text-center">
-                    <h2 class="font-black text-base text-teal-900">🏭 Machine Grid</h2>
-                    <div id="mgr_grid_counts" class="text-[11px] font-bold text-slate-600">🟢 0 Done • 🔴 0 Baki</div>
-                </div>
-                <span class="text-[10px] font-bold text-slate-500">🟢Done 🔴Baki</span>
-            </div>
-            <div id="mgr_machine_grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
-        </section>
-
-        <!-- VIEW 4: BAKI HAZIRI & 1-TAP ROLL CALL -->
-        <section id="v_haziri" class="view-sec space-y-4">
-            <div class="flex justify-between items-center">
-                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
-                <h2 class="font-black text-base text-indigo-900">⚠️ Baki Haziri (1-Tap)</h2>
-                <button type="button" onclick="openQuickEntryModal()" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">+ Nayi Entry</button>
-            </div>
-            <div id="mgr_pending_rollcall" class="space-y-4"></div>
-        </section>
-
-        <!-- VIEW 5: MACHINE BAND / MAINTENANCE LOG -->
-        <section id="v_maint" class="view-sec space-y-4">
-            <div class="flex justify-between items-center">
-                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
-                <h2 class="font-black text-base text-rose-900">🔧 Machine Band / Repair Log</h2>
-                <span></span>
-            </div>
-            <form onsubmit="saveMaintenance(event)" class="bg-white p-4 rounded-2xl shadow-sm border border-rose-200 space-y-3 text-xs">
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-                    <div><label class="block font-bold mb-1">Machine No. *</label><select id="mt_machno" required class="w-full border border-rose-300 p-2.5 rounded-lg bg-rose-50/40 font-bold"></select></div>
-                    <div><label class="block font-bold mb-1">Status</label><select id="mt_status" class="w-full border p-2.5 rounded-lg font-bold"><option value="Stopped">🔴 Band Hai</option><option value="Fixed">🟢 Chalu Ho Gayi</option></select></div>
-                    <div><label class="block font-bold mb-1">Band Time (Hrs)</label><input type="number" step="any" id="mt_hrs" placeholder="e.g. 1.5" class="w-full border p-2.5 rounded-lg font-bold"></div>
-                    <div><label class="block font-bold mb-1">Mechanic / Part</label><input type="text" id="mt_mech" placeholder="Optional" class="w-full border p-2.5 rounded-lg"></div>
-                </div>
-                <div>
-                    <label class="block font-bold mb-1">Karan (1-Tap ya Mic se bolein) *</label>
-                    <div class="flex flex-wrap gap-1.5 mb-2">
-                        <button type="button" onclick="appendChip('mt_reason','Dhaga Cut')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Dhaga Cut</button>
-                        <button type="button" onclick="appendChip('mt_reason','Needle / Hook')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Needle / Hook</button>
-                        <button type="button" onclick="appendChip('mt_reason','Belt / Motor')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Belt / Motor</button>
-                        <button type="button" onclick="appendChip('mt_reason','Sensor Issue')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Sensor Issue</button>
-                        <button type="button" onclick="appendChip('mt_reason','Design Change')" class="bg-rose-50 border border-rose-200 text-rose-800 px-2.5 py-1 rounded-full font-bold">Design Change</button>
+                <form onsubmit="saveHandover(event)" class="bg-white p-4 rounded-2xl shadow-sm border border-sky-200 space-y-3 text-xs">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                        <div><label class="block font-bold mb-1">Machine No. *</label><select id="ho_machno" required class="no-i18n w-full border border-sky-300 p-2.5 rounded-lg bg-sky-50/40 font-bold"></select></div>
+                        <div><label class="block font-bold mb-1">Shift Transfer</label><select id="ho_shift" class="w-full border p-2.5 rounded-lg font-bold"><option value="Day → Night">☀️ Day → Night</option><option value="Night → Day">🌙 Night → Day</option></select></div>
+                        <div><label class="block font-bold mb-1">Running Design</label><input type="text" id="ho_design" list="base_designs_list" placeholder="e.g. 1370-C" class="w-full border p-2.5 rounded-lg font-bold"></div>
+                        <div><label class="block font-bold mb-1">Baki Frame</label><input type="number" id="ho_rem" placeholder="0" class="w-full border p-2.5 rounded-lg font-bold"></div>
                     </div>
-                    <div class="flex gap-2">
-                        <input type="text" id="mt_reason" required placeholder="Machine band hone ka karan likhein..." class="flex-1 border border-rose-300 p-2.5 rounded-lg">
-                        <button type="button" onclick="startVoice('mt_reason')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold" title="Bol kar likhein"><i class="fa-solid fa-microphone"></i></button>
+                    <div>
+                        <label class="block font-bold mb-1">Handover Note (1-Tap ya Mic) *</label>
+                        <div class="flex flex-wrap gap-1.5 mb-2">
+                            <button type="button" onclick="appendChip('ho_note','Dhaga khatam hone wala hai')" class="bg-sky-50 border border-sky-200 text-sky-900 px-2.5 py-1 rounded-full font-bold">Dhaga Khatam</button>
+                            <button type="button" onclick="appendChip('ho_note','Sequence / Moti check karna')" class="bg-sky-50 border border-sky-200 text-sky-900 px-2.5 py-1 rounded-full font-bold">Moti / Sequence</button>
+                            <button type="button" onclick="appendChip('ho_note','Lot complete hone wala hai')" class="bg-sky-50 border border-sky-200 text-sky-900 px-2.5 py-1 rounded-full font-bold">Lot Complete</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="ho_note" required placeholder="Agli shift ke liye note..." class="flex-1 border border-sky-300 p-2.5 rounded-lg">
+                            <button type="button" onclick="startVoice('ho_note')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold" title="Bol kar likhein"><i class="fa-solid fa-microphone"></i></button>
+                        </div>
                     </div>
-                </div>
-                <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-black py-3 rounded-xl shadow text-sm">Save Machine Log</button>
-            </form>
-            <div id="mgr_maint_list" class="space-y-2.5"></div>
-        </section>
+                    <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-xl shadow text-sm">Save Handover Note</button>
+                </form>
+                <div id="mgr_handover_list" class="space-y-2.5"></div>
+            </section>
 
-        <!-- VIEW 6: SHIFT HANDOVER NOTES -->
-        <section id="v_handover" class="view-sec space-y-4">
-            <div class="flex justify-between items-center">
-                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
-                <h2 class="font-black text-base text-sky-900">🔁 Shift Handover Notes</h2>
-                <span></span>
-            </div>
-            <form onsubmit="saveHandover(event)" class="bg-white p-4 rounded-2xl shadow-sm border border-sky-200 space-y-3 text-xs">
-                <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-                    <div><label class="block font-bold mb-1">Machine No. *</label><select id="ho_machno" required class="w-full border border-sky-300 p-2.5 rounded-lg bg-sky-50/40 font-bold"></select></div>
-                    <div><label class="block font-bold mb-1">Shift Transfer</label><select id="ho_shift" class="w-full border p-2.5 rounded-lg font-bold"><option value="Day → Night">☀️ Day → Night</option><option value="Night → Day">🌙 Night → Day</option></select></div>
-                    <div><label class="block font-bold mb-1">Running Design</label><input type="text" id="ho_design" list="base_designs_list" placeholder="e.g. 1370-C" class="w-full border p-2.5 rounded-lg font-bold"></div>
-                    <div><label class="block font-bold mb-1">Baki Frame</label><input type="number" id="ho_rem" placeholder="0" class="w-full border p-2.5 rounded-lg font-bold"></div>
+            <!-- VIEW 7: AAJ KA KAAM & NOTES -->
+            <section id="v_today" class="view-sec space-y-3">
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                    <h2 class="font-black text-base text-emerald-900">📋 Aaj Ka Kaam & Notes</h2>
+                    <input type="text" id="today_search" onkeyup="renderTodayList()" placeholder="🔍 Search Worker / M/C..." class="border border-indigo-200 px-3 py-1.5 rounded-lg text-xs bg-white outline-none">
                 </div>
-                <div>
-                    <label class="block font-bold mb-1">Handover Note (1-Tap ya Mic) *</label>
-                    <div class="flex flex-wrap gap-1.5 mb-2">
-                        <button type="button" onclick="appendChip('ho_note','Dhaga khatam hone wala hai')" class="bg-sky-50 border border-sky-200 text-sky-900 px-2.5 py-1 rounded-full font-bold">Dhaga Khatam</button>
-                        <button type="button" onclick="appendChip('ho_note','Sequence / Moti check karna')" class="bg-sky-50 border border-sky-200 text-sky-900 px-2.5 py-1 rounded-full font-bold">Moti / Sequence</button>
-                        <button type="button" onclick="appendChip('ho_note','Lot complete hone wala hai')" class="bg-sky-50 border border-sky-200 text-sky-900 px-2.5 py-1 rounded-full font-bold">Lot Complete</button>
-                    </div>
-                    <div class="flex gap-2">
-                        <input type="text" id="ho_note" required placeholder="Agli shift ke liye note..." class="flex-1 border border-sky-300 p-2.5 rounded-lg">
-                        <button type="button" onclick="startVoice('ho_note')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold" title="Bol kar likhein"><i class="fa-solid fa-microphone"></i></button>
-                    </div>
-                </div>
-                <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-xl shadow text-sm">Save Handover Note</button>
-            </form>
-            <div id="mgr_handover_list" class="space-y-2.5"></div>
-        </section>
+                <div id="mgr_today_list" class="space-y-2"></div>
+            </section>
 
-        <!-- VIEW 7: AAJ KA KAAM & NOTES -->
-        <section id="v_today" class="view-sec space-y-3">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-                <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
-                <h2 class="font-black text-base text-emerald-900">📋 Aaj Ka Kaam & Notes</h2>
-                <input type="text" id="today_search" onkeyup="renderTodayList()" placeholder="🔍 Search Worker / M/C..." class="border border-indigo-200 px-3 py-1.5 rounded-lg text-xs bg-white outline-none">
-            </div>
-            <div id="mgr_today_list" class="space-y-2"></div>
-        </section>
+        </main>
 
-    </main>
+        <!-- BOTTOM NAVIGATION BAR -->
+        <nav class="fixed bottom-0 w-full bg-white border-t flex justify-around text-[11px] font-bold z-[100] py-2 shadow-lg">
+            <button onclick="openView('v_home')" id="bnav_v_home" class="bnav-btn flex flex-col items-center text-indigo-700"><i class="fa-solid fa-house text-base mb-0.5"></i> Home</button>
+            <button onclick="openView('v_approvals')" id="bnav_v_approvals" class="bnav-btn flex flex-col items-center text-slate-500 relative"><i class="fa-solid fa-bell text-base mb-0.5"></i> Approval<span id="bnav_app_badge" class="hidden no-i18n absolute -top-1 right-0 bg-red-600 text-white px-1.5 rounded-full text-[9px]">0</span></button>
+            <button onclick="openView('v_machines')" id="bnav_v_machines" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-microchip text-base mb-0.5"></i> M/C Grid</button>
+            <button onclick="openView('v_haziri')" id="bnav_v_haziri" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-user-check text-base mb-0.5"></i> Haziri</button>
+            <button onclick="openView('v_maint')" id="bnav_v_maint" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-wrench text-base mb-0.5"></i> Repair</button>
+        </nav>
+    </div>
 
     <!-- MACHINE DAY HISTORY MODAL (NO SALARY DATA) -->
     <div id="machineHistModal" class="modal fixed inset-0 bg-black bg-opacity-60 z-[125] items-center justify-center p-3">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
             <div class="bg-emerald-800 text-white p-4 flex justify-between items-center shrink-0">
                 <div>
-                    <h3 class="font-black text-base" id="mh_title">Machine History</h3>
-                    <p class="text-[11px] text-emerald-100" id="mh_sub"></p>
+                    <h3 class="no-i18n font-black text-base" id="mh_title">Machine History</h3>
+                    <p class="no-i18n text-[11px] text-emerald-100" id="mh_sub"></p>
                 </div>
                 <button type="button" onclick="closeModal('machineHistModal')" class="text-2xl font-bold px-2">&times;</button>
             </div>
@@ -380,7 +443,7 @@
             <div class="bg-teal-700 text-white p-4 flex justify-between items-center shrink-0">
                 <div>
                     <h3 class="font-black text-base" id="qe_title">✍️ Nayi Haziri / Stitch Entry</h3>
-                    <p class="text-[11px] text-teal-100" id="qe_sub"></p>
+                    <p class="no-i18n text-[11px] text-teal-100" id="qe_sub"></p>
                 </div>
                 <button type="button" onclick="closeModal('quickEntryModal')" class="text-2xl font-bold px-2">&times;</button>
             </div>
@@ -389,7 +452,7 @@
                 <div class="grid grid-cols-3 gap-2">
                     <div class="col-span-2">
                         <label class="block font-bold mb-1">Worker *</label>
-                        <select id="qe_worker" onchange="onQeWorkerChange()" required class="w-full border border-indigo-300 p-2.5 rounded-lg bg-indigo-50/50 font-bold"></select>
+                        <select id="qe_worker" onchange="onQeWorkerChange()" required class="no-i18n w-full border border-indigo-300 p-2.5 rounded-lg bg-indigo-50/50 font-bold"></select>
                     </div>
                     <div>
                         <label class="block font-bold mb-1">Shift *</label>
@@ -416,8 +479,8 @@
                         </button>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <div><label class="block font-bold mb-1">Machine No.</label><select id="qe_machno" onchange="autoSelectMachineType('qe_machno','qe_machine')" class="w-full border border-teal-300 p-2 rounded-lg bg-white font-bold"></select></div>
-                        <div><label class="block font-bold mb-1">Machine / Alter</label><select id="qe_machine" class="w-full border p-2 rounded-lg bg-white font-semibold"></select></div>
+                        <div><label class="block font-bold mb-1">Machine No.</label><select id="qe_machno" onchange="autoSelectMachineType('qe_machno','qe_machine')" class="no-i18n w-full border border-teal-300 p-2 rounded-lg bg-white font-bold"></select></div>
+                        <div><label class="block font-bold mb-1">Machine / Alter</label><select id="qe_machine" class="no-i18n w-full border p-2 rounded-lg bg-white font-semibold"></select></div>
                     </div>
                     <div class="grid grid-cols-3 gap-2">
                         <div><label class="block font-bold mb-1">Design No.</label><input type="text" id="qe_design" list="base_designs_list" placeholder="e.g. 1370-C" class="w-full border p-2 rounded-lg bg-white font-bold"></div>
@@ -427,11 +490,11 @@
                     <div id="qe_typo_warn" class="hidden bg-red-100 border border-red-400 text-red-800 p-2 rounded-lg font-bold"></div>
                     <div class="grid grid-cols-2 gap-2 pt-1">
                         <label class="flex items-center gap-1.5 font-bold text-indigo-900 cursor-pointer"><input type="checkbox" id="qe_shared" onchange="document.getElementById('qe_w2_wrap').classList.toggle('hidden',!this.checked)" class="w-4 h-4 accent-indigo-600"> 50-50 Shared (2 Workers)?</label>
-                        <div><select id="qe_lot" class="w-full border border-purple-200 p-1.5 rounded-lg bg-purple-50 text-[11px] font-bold"></select></div>
+                        <div><select id="qe_lot" class="no-i18n w-full border border-purple-200 p-1.5 rounded-lg bg-purple-50 text-[11px] font-bold"></select></div>
                     </div>
                     <div id="qe_w2_wrap" class="hidden">
                         <label class="block font-bold text-indigo-800 mb-1">2nd Partner Worker *</label>
-                        <select id="qe_worker2" class="w-full border border-indigo-300 p-2 rounded-lg bg-white font-bold"></select>
+                        <select id="qe_worker2" class="no-i18n w-full border border-indigo-300 p-2 rounded-lg bg-white font-bold"></select>
                     </div>
                 </div>
 
@@ -474,8 +537,8 @@
                     <div><label class="block font-bold mb-1">Shift</label><select id="ea_shift" class="w-full border p-2 rounded-lg font-bold"><option value="Day">☀️ Day</option><option value="Night">🌙 Night</option></select></div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                    <div><label class="block font-bold mb-1">Machine No.</label><select id="ea_machno" onchange="autoSelectMachineType('ea_machno','ea_machine')" class="w-full border p-2 rounded-lg font-bold bg-teal-50"></select></div>
-                    <div><label class="block font-bold mb-1">Machine Type</label><select id="ea_machine" class="w-full border p-2 rounded-lg font-semibold"></select></div>
+                    <div><label class="block font-bold mb-1">Machine No.</label><select id="ea_machno" onchange="autoSelectMachineType('ea_machno','ea_machine')" class="no-i18n w-full border p-2 rounded-lg font-bold bg-teal-50"></select></div>
+                    <div><label class="block font-bold mb-1">Machine Type</label><select id="ea_machine" class="no-i18n w-full border p-2 rounded-lg font-semibold"></select></div>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
                     <div><label class="block font-bold mb-1">Design</label><input type="text" id="ea_design" class="w-full border p-2 rounded-lg font-bold"></div>
@@ -502,19 +565,168 @@
         <img id="photoModalImg" class="max-w-full max-h-[90vh] rounded-xl border-2 border-white shadow-2xl" alt="HD Proof">
     </div>
 
-    <!-- BOTTOM NAVIGATION BAR -->
-    <nav class="fixed bottom-0 w-full bg-white border-t flex justify-around text-[11px] font-bold z-[100] py-2 shadow-lg">
-        <button onclick="openView('v_home')" id="bnav_v_home" class="bnav-btn flex flex-col items-center text-indigo-700"><i class="fa-solid fa-house text-base mb-0.5"></i> Home</button>
-        <button onclick="openView('v_approvals')" id="bnav_v_approvals" class="bnav-btn flex flex-col items-center text-slate-500 relative"><i class="fa-solid fa-bell text-base mb-0.5"></i> Approval<span id="bnav_app_badge" class="hidden absolute -top-1 right-0 bg-red-600 text-white px-1.5 rounded-full text-[9px]">0</span></button>
-        <button onclick="openView('v_machines')" id="bnav_v_machines" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-microchip text-base mb-0.5"></i> M/C Grid</button>
-        <button onclick="openView('v_haziri')" id="bnav_v_haziri" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-user-check text-base mb-0.5"></i> Haziri</button>
-        <button onclick="openView('v_maint')" id="bnav_v_maint" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-wrench text-base mb-0.5"></i> Repair</button>
-    </nav>
-
     <datalist id="base_designs_list"></datalist>
     <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full shadow-xl opacity-0 z-[200] text-xs font-bold"><span id="toastMsg">Saved!</span></div>
 
     <script>
+        // ====== 3-LANGUAGE ENGINE (ENGLISH / HINDI / GUJARATI) ======
+        let currentLang = localStorage.getItem('karkhana_lang') || 'en';
+        let isTranslatingDom = false, i18nTimer = null;
+        const origTextMap = new WeakMap();
+
+        const I18N_EXACT = {
+            "Worker Production Entry (Approval)": { en: "Worker Production Entry (Approval)", hi: "वर्कर प्रोडक्शन एंट्री (मंजूरी)", gu: "વર્કર પ્રોડક્શન એન્ટ્રી (મંજૂરી)" },
+            "Manager Login": { en: "Manager Login", hi: "मैनेजर लॉगिन", gu: "મેનેજર લોગિન" },
+            "Manager Panel": { en: "Manager Panel", hi: "मैनेजर पैनल", gu: "મેનેજર પેનલ" },
+            "Floor Manager Login (Live Firebase)": { en: "Floor Manager Login (Live Firebase)", hi: "फ्लोर मैनेजर लॉगिन (लाइव फायरबेस)", gu: "ફ્લોર મેનેજર લોગિન (લાઇવ ફાયરબેઝ)" },
+            "Manager Login ID": { en: "Manager Login ID", hi: "मैनेजर लॉगिन आईडी", gu: "મેનેજર લોગિન આઈડી" },
+            "Manager Password": { en: "Manager Password", hi: "मैनेजर पासवर्ड", gu: "મેનેજર પાસવર્ડ" },
+            "Manager Panel Kholein": { en: "Open Manager Panel", hi: "मैनेजर पैनल खोलें", gu: "મેનેજર પેનલ ખોલો" },
+            "📷 Machine Display Photo Proof Lein": { en: "📷 Take Machine Display Photo Proof", hi: "📷 मशीन डिस्प्ले फोटो प्रूफ लें", gu: "📷 મશીન ડિસ્પ્લે ફોટો પ્રૂફ લો" },
+            "Display ki photo khinche — approval ke liye clear proof save ho jayega": { en: "Take display photo — saves clear proof for approval", hi: "डिस्प्ले की फोटो खींचें — मंजूरी के लिए साफ प्रूफ सेव होगा", gu: "ડિસ્પ્લેનો ફોટો પાડો — મંજૂરી માટે સ્પષ્ટ પ્રૂફ સેવ થશે" },
+            "Apna Naam / ID Chunein *": { en: "Select Your Name / ID *", hi: "अपना नाम / आईडी चुनें *", gu: "તમારું નામ / આઈડી પસંદ કરો *" },
+            "Machine No. *": { en: "Machine No. *", hi: "मशीन नं. *", gu: "મશીન નં. *" },
+            "Machine Type *": { en: "Machine Type *", hi: "मशीन टाइप *", gu: "મશીન ટાઇપ *" },
+            "Running Lot No. (Optional)": { en: "Running Lot No. (Optional)", hi: "चलता लॉट नं. (वैकल्पिक)", gu: "ચાલતો લોટ નં. (મરજિયાત)" },
+            "Design-Wise Frame & Stitches": { en: "Design-Wise Frame & Stitches", hi: "डिज़ाइन अनुसार फ्रेम और स्टिच", gu: "ડિઝાઇન મુજબ ફ્રેમ અને સ્ટિચ" },
+            "+ Add Design": { en: "+ Add Design", hi: "+ डिज़ाइन जोड़ें", gu: "+ ડિઝાઇન ઉમેરો" },
+            "Total Stitches / Hours *": { en: "Total Stitches / Hours *", hi: "कुल स्टिच / घंटे *", gu: "કુલ સ્ટિચ / કલાક *" },
+            "➕ Extra Machine Chalayi Hai? (Optional)": { en: "➕ Operated Extra Machine? (Optional)", hi: "➕ एक्स्ट्रा मशीन चलाई है? (वैकल्पिक)", gu: "➕ એક્સ્ટ્રા મશીન ચલાવ્યું છે? (મરજિયાત)" },
+            "🔁 Agli Shift Handover Note (Optional)": { en: "🔁 Next Shift Handover Note (Optional)", hi: "🔁 अगली शिफ्ट हैंडओवर नोट (वैकल्पिक)", gu: "🔁 આગલી શિફ્ટ હેન્ડઓવર નોટ (મરજિયાત)" },
+            "Note (Optional)": { en: "Note (Optional)", hi: "नोट (वैकल्पिक)", gu: "નોટ (મરજિયાત)" },
+            "Approval Ke Liye Bhejein": { en: "Submit for Approval", hi: "मंजूरी के लिए भेजें", gu: "મંજૂરી માટે મોકલો" },
+            "Home": { en: "Home", hi: "होम", gu: "હોમ" },
+            "Approval": { en: "Approval", hi: "मंजूरी", gu: "મંજૂરી" },
+            "M/C Grid": { en: "M/C Grid", hi: "मशीन ग्रिड", gu: "મશીન ગ્રીડ" },
+            "Haziri": { en: "Attendance", hi: "हाज़िरी", gu: "હાજરી" },
+            "Repair": { en: "Repair", hi: "रिपेयर", gu: "રિપેર" },
+            "Aaj": { en: "Today", hi: "आज", gu: "આજ" },
+            "Owner Report": { en: "Owner Report", hi: "ओनर रिपोर्ट", gu: "ઓનર રિપોર્ટ" },
+            "☀️🌙 Day + Night (All)": { en: "☀️🌙 Day + Night (All)", hi: "☀️🌙 दिन + रात (सभी)", gu: "☀️🌙 દિવસ + રાત (બધું)" },
+            "☀️ Day Shift": { en: "☀️ Day Shift", hi: "☀️ दिन की शिफ्ट", gu: "☀️ દિવસની શિફ્ટ" },
+            "🌙 Night Shift": { en: "🌙 Night Shift", hi: "🌙 रात की शिफ्ट", gu: "🌙 રાતની શિફ્ટ" },
+            "Aaj Ka Live Floor Status": { en: "Today's Live Floor Status", hi: "आज का लाइव फ्लोर स्टेटस", gu: "આજનું લાઇવ ફ્લોર સ્ટેટસ" },
+            "Haziri (Present)": { en: "Present", hi: "हाज़िर", gu: "હાજર" },
+            "Total Stitches": { en: "Total Stitches", hi: "कुल स्टिच", gu: "કુલ સ્ટિચ" },
+            "Total Frames": { en: "Total Frames", hi: "कुल फ्रेम", gu: "કુલ ફ્રેમ" },
+            "Approvals (Manjuri)": { en: "Approvals", hi: "मंजूरी (Approvals)", gu: "મંજૂરી (Approvals)" },
+            "Worker photo dekhein & 1-click approve": { en: "Check worker photo & 1-click approve", hi: "वर्कर फोटो देखें और 1-क्लिक मंजूर करें", gu: "વર્કર ફોટો જુઓ અને 1-ક્લિક મંજૂર કરો" },
+            "Machine Grid": { en: "Machine Grid", hi: "मशीन ग्रिड", gu: "મશીન ગ્રીડ" },
+            "🏭 Machine Grid": { en: "🏭 Machine Grid", hi: "🏭 मशीन ग्रिड", gu: "🏭 મશીન ગ્રીડ" },
+            "🟢Done 🔴Baki — Tap for History / Entry": { en: "🟢Done 🔴Pending — Tap for History / Entry", hi: "🟢पूर्ण 🔴बाकी — इतिहास / एंट्री के लिए दबाएं", gu: "🟢પૂર્ણ 🔴બાકી — ઇતિહાસ / એન્ટ્રી માટે દબાવો" },
+            "Baki Haziri (1-Tap)": { en: "Pending Attendance (1-Tap)", hi: "बाकी हाज़िरी (1-टैप)", gu: "બાકી હાજરી (1-ટેપ)" },
+            "⚠️ Baki Haziri (1-Tap)": { en: "⚠️ Pending Attendance (1-Tap)", hi: "⚠️ बाकी हाज़िरी (1-टैप)", gu: "⚠️ બાકી હાજરી (1-ટેપ)" },
+            "Fixed staff 1-tap & Machine entry": { en: "Fixed staff 1-tap & Machine entry", hi: "फिक्स्ड स्टाफ 1-टैप और मशीन एंट्री", gu: "ફિક્સ્ડ સ્ટાફ 1-ટેપ અને મશીન એન્ટ્રી" },
+            "Machine Band Log": { en: "Machine Stop Log", hi: "मशीन बंद लॉग", gu: "મશીન બંધ લોગ" },
+            "🔧 Machine Band / Repair Log": { en: "🔧 Machine Stop / Repair Log", hi: "🔧 मशीन बंद / रिपेयर लॉग", gu: "🔧 મશીન બંધ / રિપેર લોગ" },
+            "Belt, Needle, Motor repair likhein": { en: "Log belt, needle, motor repair", hi: "बेल्ट, सुई, मोटर रिपेयर लिखें", gu: "બેલ્ટ, સોય, મોટર રિપેર લખો" },
+            "Shift Handover": { en: "Shift Handover", hi: "शिफ्ट हैंडओवर", gu: "શિફ્ટ હેન્ડઓવર" },
+            "🔁 Shift Handover Notes": { en: "🔁 Shift Handover Notes", hi: "🔁 शिफ्ट हैंडओवर नोट्स", gu: "🔁 શિફ્ટ હેન્ડઓવર નોટ્સ" },
+            "Agli shift ke liye baki frame & note": { en: "Remaining frames & note for next shift", hi: "अगली शिफ्ट के लिए बाकी फ्रेम और नोट", gu: "આગલી શિફ્ટ માટે બાકી ફ્રેમ અને નોટ" },
+            "Aaj Ka Kaam & Notes": { en: "Today's Work & Notes", hi: "आज का काम और नोट्स", gu: "આજનું કામ અને નોટ્સ" },
+            "📋 Aaj Ka Kaam & Notes": { en: "📋 Today's Work & Notes", hi: "📋 आज का काम और नोट्स", gu: "📋 આજનું કામ અને નોટ્સ" },
+            "Saved list aur worker search dekhein": { en: "View saved entries & worker search", hi: "सेव की गई लिस्ट और वर्कर खोज देखें", gu: "સેવ કરેલી યાદી અને વર્કર શોધ જુઓ" },
+            "🔔 Pending Worker Approvals": { en: "🔔 Pending Worker Approvals", hi: "🔔 बाकी वर्कर मंजूरी", gu: "🔔 બાકી વર્કર મંજૂરી" },
+            "+ Worker Entry": { en: "+ Worker Entry", hi: "+ वर्कर एंट्री", gu: "+ વર્કર એન્ટ્રી" },
+            "+ Nayi Entry": { en: "+ New Entry", hi: "+ नई एंट्री", gu: "+ નવી એન્ટ્રી" },
+            "Save Machine Log": { en: "Save Machine Log", hi: "मशीन लॉग सेव करें", gu: "મશીન લોગ સેવ કરો" },
+            "Save Handover Note": { en: "Save Handover Note", hi: "हैंडओवर नोट सेव करें", gu: "હેન્ડઓવર નોટ સેવ કરો" },
+            "Save Haziri": { en: "Save Attendance", hi: "हाज़िरी सेव करें", gu: "હાજરી સેવ કરો" },
+            "✍️ Nayi Haziri / Stitch Entry": { en: "✍️ New Attendance / Stitch Entry", hi: "✍️ नई हाज़िरी / स्टिच एंट्री", gu: "✍️ નવી હાજરી / સ્ટિચ એન્ટ્રી" },
+            "Kal Wala Design Repeat": { en: "Repeat Last Design", hi: "पिछला डिज़ाइन दोहराएं", gu: "છેલ્લી ડિઝાઇન રિપીટ કરો" },
+            "✓ Approve": { en: "✓ Approve", hi: "✓ मंजूर", gu: "✓ મંજૂર" },
+            "✏️ Edit": { en: "✏️ Edit", hi: "✏️ बदलें", gu: "✏️ ફેરફાર" },
+            "✕ Reject": { en: "✕ Reject", hi: "✕ रद्द", gu: "✕ નામંજૂર" },
+            "✓ Save & Approve": { en: "✓ Save & Approve", hi: "✓ सेव और मंजूर", gu: "✓ સેવ અને મંજૂર" },
+            "Band Karein": { en: "Close", hi: "बंद करें", gu: "બંધ કરો" },
+            "+ Is Machine Par Nayi Entry": { en: "+ New Entry on This Machine", hi: "+ इस मशीन पर नई एंट्री", gu: "+ આ મશીન પર નવી એન્ટ્રી" },
+            "✅ Full Day": { en: "✅ Full Day", hi: "✅ पूरा दिन (Full)", gu: "✅ આખો દિવસ (Full)" },
+            "🌗 Half Day": { en: "🌗 Half Day", hi: "🌗 आधा दिन (Half)", gu: "🌗 અડધો દિવસ (Half)" },
+            "❌ Absent": { en: "❌ Absent", hi: "❌ अनुपस्थित (Absent)", gu: "❌ ગેરહાજર (Absent)" },
+            "✅ Full": { en: "✅ Full", hi: "✅ फुल", gu: "✅ ફુલ" },
+            "🌗 Half": { en: "🌗 Half", hi: "🌗 हाफ", gu: "🌗 હાફ" },
+            "🔴 Band Hai": { en: "🔴 Stopped", hi: "🔴 बंद है", gu: "🔴 બંધ છે" },
+            "🟢 Chalu Ho Gayi": { en: "🟢 Fixed / Running", hi: "🟢 चालू हो गई", gu: "🟢 ચાલુ થઈ ગયું" }
+        };
+
+        const I18N_TOKENS = [
+            ["Entry Baki Hai", { en: "Entry Pending", hi: "एंट्री बाकी है", gu: "એન્ટ્રી બાકી છે" }],
+            ["Tap karke Entry karein", { en: "Tap to Enter", hi: "एंट्री के लिए दबाएं", gu: "એન્ટ્રી માટે દબાવો" }],
+            ["🔴 Baki", { en: "🔴 Pending", hi: "🔴 बाकी", gu: "🔴 બાકી" }],
+            ["🟢 Done", { en: "🟢 Done", hi: "🟢 पूर्ण", gu: "🟢 પૂર્ણ" }],
+            ["Date *", { en: "Date *", hi: "तारीख *", gu: "તારીખ *" }],
+            ["Shift *", { en: "Shift *", hi: "शिफ्ट *", gu: "શિફ્ટ *" }],
+            ["Baki", { en: "Pending", hi: "बाकी", gu: "બાકી" }]
+        ];
+
+        function translateText(src, lang = currentLang) {
+            if (!src || typeof src !== 'string') return src;
+            let trimmed = src.trim();
+            if (!trimmed) return src;
+            if (I18N_EXACT[trimmed] && I18N_EXACT[trimmed][lang]) return src.replace(trimmed, I18N_EXACT[trimmed][lang]);
+            let out = src;
+            for (let i = 0; i < I18N_TOKENS.length; i++) {
+                let [k, map] = I18N_TOKENS[i];
+                if (out.includes(k) && map[lang]) out = out.split(k).join(map[lang]);
+            }
+            return out;
+        }
+
+        function updateLangButtonsUI() {
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                let isAct = btn.dataset.langBtn === currentLang;
+                btn.className = isAct
+                    ? 'lang-btn px-1.5 py-1 rounded bg-amber-400 text-indigo-950'
+                    : 'lang-btn px-1.5 py-1 rounded text-white/80 hover:text-white';
+            });
+        }
+
+        function applyAppLanguage(root = document.body) {
+            if (!root || isTranslatingDom) return;
+            isTranslatingDom = true;
+            try {
+                updateLangButtonsUI();
+                const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+                let node;
+                while ((node = walker.nextNode())) {
+                    let p = node.parentElement;
+                    if (!p) continue;
+                    let tag = p.tagName;
+                    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'CODE') continue;
+                    if (p.closest('.no-i18n')) continue;
+                    let orig = origTextMap.has(node) ? origTextMap.get(node) : node.nodeValue;
+                    if (!origTextMap.has(node)) origTextMap.set(node, orig);
+                    let translated = translateText(orig, currentLang);
+                    if (node.nodeValue !== translated) node.nodeValue = translated;
+                }
+                root.querySelectorAll('input[placeholder]').forEach(inp => {
+                    if (inp.closest('.no-i18n')) return;
+                    let origPh = inp.dataset.origPh ?? inp.placeholder;
+                    if (inp.dataset.origPh === undefined) inp.dataset.origPh = origPh;
+                    let trPh = translateText(origPh, currentLang);
+                    if (inp.placeholder !== trPh) inp.placeholder = trPh;
+                });
+            } finally {
+                isTranslatingDom = false;
+            }
+        }
+
+        function setAppLanguage(lang) {
+            if (!['en', 'hi', 'gu'].includes(lang)) lang = 'en';
+            currentLang = lang;
+            localStorage.setItem('karkhana_lang', lang);
+            applyAppLanguage(document.body);
+            let lbl = lang === 'hi' ? 'भाषा: हिन्दी' : (lang === 'gu' ? 'ભાષા: ગુજરાતી' : 'Language: English');
+            showToast('🌐 ' + lbl);
+        }
+
+        const i18nObserver = new MutationObserver(() => {
+            if (isTranslatingDom) return;
+            clearTimeout(i18nTimer);
+            i18nTimer = setTimeout(() => applyAppLanguage(document.body), 25);
+        });
+        i18nObserver.observe(document.body, { childList: true, subtree: true });
+
         // ====== FIREBASE INIT (AUTO-LIVE WITH LONG POLLING FIX) ======
         const firebaseConfig = {
             apiKey: "AIzaSyBFB3J1ZKYZaer3-h8vqLyjkE4Y42-u9Kg",
@@ -532,14 +744,14 @@
         db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
         const floorDocRef = db.collection('karkhana').doc('floor');
 
-        let deferredPrompt = null, unsubscribeFloor = null, currentView = 'v_home';
+        let deferredPrompt = null, unsubscribeFloor = null, currentView = 'v_home', isManagerLoggedIn = false, weInitialized = false;
         let ownerWa = '', workers = [], machineNumbers = [], workerTypes = [], lots = [], designs = [], machineRules = [], attendance = [], pendingEntries = [], handoverNotes = [], maintenanceLogs = [];
 
         // ====== PWA INSTALL BUTTON ======
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredPrompt = e;
-            document.getElementById('login_install_btn')?.classList.remove('hidden');
+            document.getElementById('we_install_btn')?.classList.remove('hidden');
             document.getElementById('hdr_install_btn')?.classList.remove('hidden');
         });
         async function triggerPwaInstall() {
@@ -547,21 +759,35 @@
             deferredPrompt.prompt();
             await deferredPrompt.userChoice;
             deferredPrompt = null;
-            document.getElementById('login_install_btn')?.classList.add('hidden');
+            document.getElementById('we_install_btn')?.classList.add('hidden');
             document.getElementById('hdr_install_btn')?.classList.add('hidden');
         }
 
-        // ====== FIREBASE AUTH & AUTO-LIVE LISTENER ======
+        // ====== AUTH STATE: LOGGED OUT = OUTSIDE WORKER SCREEN | LOGGED IN = MANAGER PANEL ======
         auth.onAuthStateChanged((user) => {
-            if (user) {
-                document.getElementById('login_screen').style.display = 'none';
-                startLiveFloorSync();
-            } else {
-                if (unsubscribeFloor) { unsubscribeFloor(); unsubscribeFloor = null; }
+            isManagerLoggedIn = !!user;
+            startLiveFloorSync();
+            if (isManagerLoggedIn) {
+                closeModal('login_modal');
                 document.getElementById('worker_entry_screen').classList.add('hidden');
-                document.getElementById('login_screen').style.display = 'flex';
+                document.getElementById('manager_app_shell').classList.remove('hidden');
+                document.getElementById('we_mgr_login_btn').classList.add('hidden');
+                document.getElementById('we_back_mgr_btn').classList.remove('hidden');
+                renderCurrentView();
+            } else {
+                document.getElementById('manager_app_shell').classList.add('hidden');
+                document.getElementById('worker_entry_screen').classList.remove('hidden');
+                document.getElementById('we_mgr_login_btn').classList.remove('hidden');
+                document.getElementById('we_back_mgr_btn').classList.add('hidden');
+                initOutsideWorkerForm();
             }
         });
+
+        function openManagerLoginModal() {
+            document.getElementById('login_err').classList.add('hidden');
+            document.getElementById('login_modal').classList.add('active');
+            setTimeout(() => document.getElementById('mgr_pass_inp')?.focus(), 100);
+        }
 
         async function handleFirebaseLogin(e) {
             e.preventDefault();
@@ -581,22 +807,20 @@
                 errEl.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fa-solid fa-user-tie mr-1"></i> Manager Panel Kholein';
+                btn.innerHTML = '<i class="fa-solid fa-user-tie mr-1"></i> ' + translateText('Manager Panel Kholein');
             }
         }
 
         function logoutManager() {
-            if (!confirm('Manager App se Logout karein?')) return;
+            if (!confirm('Manager Panel se Logout karke Worker Entry screen par jayein?')) return;
             auth.signOut();
         }
 
         function setSyncBadge(txt) {
-            let el = document.getElementById('sync_lbl');
-            if (el) el.innerText = txt;
+            document.querySelectorAll('.sync-lbl-el').forEach(el => { el.innerText = txt; });
         }
 
         function forceReconnectLive() {
-            if (!auth.currentUser) return;
             setSyncBadge('⏳ Sync');
             db.enableNetwork().catch(() => {});
             floorDocRef.get({ source: 'server' }).then(() => {
@@ -608,13 +832,14 @@
         }
 
         function startLiveFloorSync() {
-            if (unsubscribeFloor) unsubscribeFloor();
+            if (unsubscribeFloor) return;
             setSyncBadge(navigator.onLine ? '⏳ Sync' : '🟡 Offline');
             if (navigator.onLine) {
                 db.enableNetwork().catch(() => {});
                 floorDocRef.get({ source: 'server' }).catch(() => {});
             }
             unsubscribeFloor = floorDocRef.onSnapshot({ includeMetadataChanges: true }, (doc) => {
+                let hadNoWorkers = workers.length === 0;
                 if (!doc.exists) {
                     workers = []; machineNumbers = []; workerTypes = []; lots = []; designs = []; machineRules = []; attendance = []; pendingEntries = []; handoverNotes = []; maintenanceLogs = [];
                     setSyncBadge(doc.metadata.fromCache ? '⏳ Sync' : '🟡 Empty');
@@ -634,47 +859,66 @@
                     setSyncBadge(!navigator.onLine ? '🟡 Offline' : (doc.metadata.fromCache ? '⏳ Sync' : '🟢 Live'));
                 }
                 refreshSelectors();
-                renderCurrentView();
+                let weEmpty = document.getElementById('we_empty_alert');
+                if (weEmpty) weEmpty.classList.toggle('hidden', workers.length > 0 && machineNumbers.length > 0);
+                if (hadNoWorkers && workers.length > 0) {
+                    let firstW = document.getElementById('we_worker')?.value;
+                    if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine');
+                    checkWorkerDupWarning();
+                }
+                if (isManagerLoggedIn) renderCurrentView();
             }, (err) => {
                 setSyncBadge('🔴 Locked');
-                showToast('Permission error: Firestore Rules mein manager email check karein!');
+                showToast('Permission error: Step 1 wale Firebase Rules publish karein!');
             });
         }
 
         window.addEventListener('online', () => {
             db.enableNetwork().catch(() => {});
-            if (auth.currentUser) {
-                setSyncBadge('⏳ Sync');
-                floorDocRef.get({ source: 'server' }).catch(() => {});
-            }
+            setSyncBadge('⏳ Sync');
+            floorDocRef.get({ source: 'server' }).catch(() => {});
         });
         window.addEventListener('offline', () => { setSyncBadge('🟡 Offline'); });
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && auth.currentUser && navigator.onLine) {
+            if (document.visibilityState === 'visible' && navigator.onLine) {
                 db.enableNetwork().catch(() => {});
                 floorDocRef.get({ source: 'server' }).catch(() => {});
             }
         });
 
-        async function mutateFloorDoc(mutatorFn, successMsg) {
+        async function mutateFloorDoc(mutatorFn, successMsg, workerPublicUpdate = false) {
             setSyncBadge('⏳ Save');
             try {
                 await db.runTransaction(async (tx) => {
                     const snap = await tx.get(floorDocRef);
+                    if (!snap.exists && workerPublicUpdate) {
+                        throw new Error('Owner App se pehle ek baar data Firebase par upload karein.');
+                    }
                     const data = snap.exists ? snap.data() : {};
                     data.attendance = Array.isArray(data.attendance) ? data.attendance : [];
                     data.pendingEntries = Array.isArray(data.pendingEntries) ? data.pendingEntries : [];
                     data.handoverNotes = Array.isArray(data.handoverNotes) ? data.handoverNotes : [];
                     data.maintenanceLogs = Array.isArray(data.maintenanceLogs) ? data.maintenanceLogs : [];
                     mutatorFn(data);
-                    data.updatedAt = new Date().toISOString();
-                    tx.set(floorDocRef, data, { merge: true });
+                    const nowIso = new Date().toISOString();
+                    if (workerPublicUpdate) {
+                        tx.update(floorDocRef, {
+                            pendingEntries: data.pendingEntries,
+                            handoverNotes: data.handoverNotes,
+                            updatedAt: nowIso
+                        });
+                    } else {
+                        data.updatedAt = nowIso;
+                        tx.set(floorDocRef, data, { merge: true });
+                    }
                 });
                 setSyncBadge('🟢 Live');
                 if (successMsg) showToast(successMsg);
+                return true;
             } catch (err) {
                 setSyncBadge('🔴 Err');
-                showToast('❌ Save fail: ' + (err.message || 'Network check karein'));
+                showToast('❌ Save fail: ' + (err.message || 'Network ya Rules check karein'));
+                return false;
             }
         }
 
@@ -713,7 +957,7 @@
                 if (sh !== 'ALL' && (a.shift || 'Day') !== sh) return;
                 let mainHit = a.machine && a.machine !== 'NONE' && normMc(a.machineNo) === target;
                 let extraHit = a.hasExtraMachine && a.extraMachine && a.extraMachine !== 'NONE' && normMc(a.extraMachineNo) === target;
-                if (mainHit) list.push({ att: a, isExtra: false, machineType: a.machine, design: a.design || '-', qty: a.qty || 0, frame: a.frame || 0, isAlter: isAlterMachine(a.machine) });
+                if (mainHit) list.push({ att: a, isExtra: String(a.id || '').includes('_EX2_'), machineType: a.machine, design: a.design || '-', qty: a.qty || 0, frame: a.frame || 0, isAlter: isAlterMachine(a.machine) });
                 if (extraHit) list.push({ att: a, isExtra: true, machineType: a.extraMachine, design: a.extraDesign || '-', qty: a.extraQty || 0, frame: a.extraFrame || 0, isAlter: isAlterMachine(a.extraMachine) });
             });
             return list;
@@ -738,8 +982,8 @@
         function setWorkToday() { document.getElementById('work_date').valueAsDate = new Date(); document.getElementById('work_shift').value = 'ALL'; renderCurrentView(); }
 
         // ====== SELECTORS, VOICE & CHIPS ======
-        function getMachNoOpts() { return machineNumbers.length ? machineNumbers.map(m => `<option value="${m.no}">${m.no}${m.defaultType ? ' (' + m.defaultType + ')' : ''}</option>`).join('') : '<option value="-">-- Waiting for Owner --</option>'; }
-        function getMachTypeOpts() { return machineRules.length ? machineRules.map(m => `<option value="${m.name}">${m.unitType === 'alter' ? '⏱️ ' : ''}${m.name}</option>`).join('') : '<option value="NONE">-- No Rules --</option>'; }
+        function getMachNoOpts() { return machineNumbers.length ? machineNumbers.map(m => `<option value="${m.no}">${m.no}${m.defaultType ? ' (' + m.defaultType + ')' : ''}</option>`).join('') : '<option value="-">-- Loading --</option>'; }
+        function getMachTypeOpts() { return machineRules.length ? machineRules.map(m => `<option value="${m.name}">${m.unitType === 'alter' ? '⏱️ ' : ''}${m.name}</option>`).join('') : '<option value="NONE">-- Loading --</option>'; }
         function autoSelectMachineType(noId, typeId) {
             let noEl = document.getElementById(noId), tyEl = document.getElementById(typeId); if (!noEl || !tyEl) return;
             let mn = machineNumbers.find(m => m && m.no === noEl.value);
@@ -757,6 +1001,15 @@
             if (n && def.machineNo && Array.from(n.options).some(o => o.value === def.machineNo)) { n.value = def.machineNo; autoSelectMachineType(noId, typeId); }
             if (t && def.machine && Array.from(t.options).some(o => o.value === def.machine)) t.value = def.machine;
         }
+        function filterWeWorkerSelect(q) {
+            let query = (q || '').trim().toLowerCase(), actW = getActiveWorkers();
+            let mw = actW.filter(w => isWorkerMachineType(w)), useList = mw.length ? mw : actW;
+            let filtered = useList.filter(w => !query || (w.name || '').toLowerCase().includes(query) || getWorkerCode(w).toLowerCase().includes(query));
+            let sel = document.getElementById('we_worker');
+            if (!sel) return;
+            sel.innerHTML = filtered.length ? filtered.map(w => `<option value="${w.id}">${getWorkerLabel(w)}</option>`).join('') : '<option value="">No Match</option>';
+            if (sel.value) { applyWorkerDefaultMachine(sel.value, 'we_machno', 'we_machine'); checkWorkerDupWarning(); }
+        }
         function refreshSelectors() {
             let actW = getActiveWorkers();
             let wHtml = actW.length ? actW.map(w => `<option value="${w.id}">[${getWorkerCode(w)}] ${w.name} (${w.type || 'Staff'})</option>`).join('') : '<option value="">-- No Workers --</option>';
@@ -767,15 +1020,16 @@
             ['qe_machine', 'ea_machine', 'we_machine', 'we_ex_machine'].forEach(id => { let el = document.getElementById(id); if (el) { let prev = el.value; el.innerHTML = mtHtml; if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev; } });
 
             let lotHtml = '<option value="">-- Lot (Optional) --</option>' + lots.filter(l => l && l.status !== 'Completed').map(l => `<option value="${l.lotNo}">${l.lotNo} (${l.designNo})</option>`).join('');
-            ['qe_lot', 'we_lot_sel'].forEach(id => { let el = document.getElementById(id); if (el) el.innerHTML = lotHtml; });
+            ['qe_lot', 'we_lot_sel'].forEach(id => { let el = document.getElementById(id); if (el) { let prev = el.value; el.innerHTML = lotHtml; if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev; } });
 
             let dl = document.getElementById('base_designs_list');
             if (dl) dl.innerHTML = [...new Set(designs.filter(d => d && d.code).map(d => d.code))].map(c => `<option value="${c}">`).join('');
 
-            let weW = document.getElementById('we_worker');
+            let weW = document.getElementById('we_worker'), weQ = (document.getElementById('we_worker_search')?.value || '').trim().toLowerCase();
             if (weW) {
                 let mw = actW.filter(w => isWorkerMachineType(w)), useList = mw.length ? mw : actW, prev = weW.value;
-                weW.innerHTML = useList.length ? useList.map(w => `<option value="${w.id}">${getWorkerLabel(w)}</option>`).join('') : '<option value="">No Workers</option>';
+                let filtered = weQ ? useList.filter(w => (w.name || '').toLowerCase().includes(weQ) || getWorkerCode(w).toLowerCase().includes(weQ)) : useList;
+                weW.innerHTML = filtered.length ? filtered.map(w => `<option value="${w.id}">${getWorkerLabel(w)}</option>`).join('') : '<option value="">No Workers</option>';
                 if (prev && Array.from(weW.options).some(o => o.value === prev)) weW.value = prev;
             }
         }
@@ -783,7 +1037,9 @@
         function startVoice(inputId) {
             let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SR) { showToast('Is browser mein Mic support nahi hai.'); return; }
-            let rec = new SR(); rec.lang = 'hi-IN'; rec.interimResults = false;
+            let rec = new SR();
+            rec.lang = currentLang === 'gu' ? 'gu-IN' : (currentLang === 'en' ? 'en-IN' : 'hi-IN');
+            rec.interimResults = false;
             showToast('🎤 Boliye...');
             rec.onresult = ev => { appendChip(inputId, ev.results[0][0].transcript); showToast('✅ Likh diya!'); };
             rec.onerror = () => showToast('Mic sun nahi paya, dobara try karein.');
@@ -799,7 +1055,7 @@
             } else wEl.classList.add('hidden');
         }
 
-        // ====== RENDER ALL VIEWS ======
+        // ====== RENDER ALL MANAGER VIEWS ======
         function renderCurrentView() {
             let dStr = getWorkDate(), sh = getWorkShift();
             let shLabel = sh === 'ALL' ? 'Day + Night' : (sh + ' Shift');
@@ -813,7 +1069,7 @@
             if (emptyAlert) emptyAlert.classList.toggle('hidden', actW.length > 0 && machineNumbers.length > 0);
 
             let dayAtt = attendance.filter(a => a && a.date === dStr && (sh === 'ALL' || (a.shift || 'Day') === sh));
-            let presentC = dayAtt.filter(a => a.status !== 'Absent').length;
+            let presentC = new Set(dayAtt.filter(a => a.status !== 'Absent').map(a => a.workerId)).size;
             let totSt = 0, totFr = 0;
             dayAtt.forEach(a => {
                 if (a.machine && a.machine !== 'NONE' && !isAlterMachine(a.machine)) { totSt += (a.qty || 0); totFr += (a.frame || 0); }
@@ -854,24 +1110,24 @@
             box.innerHTML = pendingEntries.map(p => {
                 let w = workers.find(x => x && x.id === p.workerId);
                 let photo = p.photoThumb ? `<img src="${p.photoThumb}" onclick="openPhotoZoom(this.src)" class="w-full max-h-52 object-contain bg-slate-900 rounded-xl border border-indigo-200 cursor-pointer mb-2.5" alt="Display Photo">` : '';
-                let extra = p.hasExtraMachine ? `<div class="bg-amber-100 text-amber-900 p-2 rounded-lg text-xs font-bold mt-1.5">+ Extra: [${p.extraMachineNo||'-'}] ${p.extraDesign||'-'} • ${(p.extraQty||0).toLocaleString('en-IN')} st (${p.extraFrame||0} fr)</div>` : '';
+                let extra = p.hasExtraMachine ? `<div class="no-i18n bg-amber-100 text-amber-900 p-2 rounded-lg text-xs font-bold mt-1.5">+ Extra: [${p.extraMachineNo||'-'}] ${p.extraDesign||'-'} • ${(p.extraQty||0).toLocaleString('en-IN')} st (${p.extraFrame||0} fr)</div>` : '';
                 let warn = (!isAlterMachine(p.machine) && (p.qty < 50000 || p.qty > 600000)) ? `<div class="bg-red-100 text-red-700 p-2 rounded-lg text-xs font-black mt-1.5">⚠️ Stitches Check Karein (${p.qty.toLocaleString('en-IN')})</div>` : '';
                 return `<div class="bg-white p-4 rounded-2xl shadow-sm border-2 border-amber-300">
                     ${photo}
                     <div class="flex justify-between items-start gap-2">
-                        <div>
+                        <div class="no-i18n">
                             <div class="font-black text-base text-slate-800">${w ? getWorkerLabel(w) : 'Unknown'}</div>
                             <div class="text-xs text-slate-500 font-semibold">${p.date} • ${p.shift} Shift ${p.submittedAt ? '• ' + p.submittedAt : ''}</div>
                         </div>
-                        <span class="bg-teal-600 text-white px-2.5 py-1 rounded-lg text-xs font-black">${p.machineNo || '-'}</span>
+                        <span class="no-i18n bg-teal-600 text-white px-2.5 py-1 rounded-lg text-xs font-black">${p.machineNo || '-'}</span>
                     </div>
                     <div class="mt-2 bg-slate-50 p-2.5 rounded-xl border text-xs grid grid-cols-3 gap-2 text-center">
-                        <div><div class="text-[10px] text-slate-500">Design</div><div class="font-black text-indigo-900 truncate">${p.design || '-'}</div></div>
-                        <div><div class="text-[10px] text-slate-500">Stitches</div><div class="font-black text-emerald-700 text-sm">${(p.qty||0).toLocaleString('en-IN')}</div></div>
-                        <div><div class="text-[10px] text-slate-500">Frame</div><div class="font-black text-slate-800">${p.frame || 0}</div></div>
+                        <div><div class="text-[10px] text-slate-500">Design</div><div class="no-i18n font-black text-indigo-900 truncate">${p.design || '-'}</div></div>
+                        <div><div class="text-[10px] text-slate-500">Stitches</div><div class="no-i18n font-black text-emerald-700 text-sm">${(p.qty||0).toLocaleString('en-IN')}</div></div>
+                        <div><div class="text-[10px] text-slate-500">Frame</div><div class="no-i18n font-black text-slate-800">${p.frame || 0}</div></div>
                     </div>
                     ${extra}${warn}
-                    ${p.note && p.note !== '-' ? `<div class="mt-1.5 text-xs text-red-600 font-bold">📝 Note: ${p.note}</div>` : ''}
+                    ${p.note && p.note !== '-' ? `<div class="no-i18n mt-1.5 text-xs text-red-600 font-bold">📝 Note: ${p.note}</div>` : ''}
                     <div class="grid grid-cols-3 gap-2 mt-3">
                         <button type="button" onclick="approvePending('${p.id}')" class="bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl font-black text-xs shadow">✓ Approve</button>
                         <button type="button" onclick="openEditApproval('${p.id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-bold text-xs shadow">✏️ Edit</button>
@@ -928,7 +1184,7 @@
             let box = document.getElementById('mgr_machine_grid'), cntEl = document.getElementById('mgr_grid_counts');
             let dStr = getWorkDate(), sh = getWorkShift();
             if (!machineNumbers.length) {
-                box.innerHTML = `<div class="col-span-full bg-white p-6 rounded-2xl text-center text-xs text-slate-500 border">Abhi koi Machine Number nahi hai. Owner App se sync hone par yahan apne aap dikhega.</div>`;
+                box.innerHTML = `<div class="col-span-full bg-white p-6 rounded-2xl text-center text-xs text-slate-500 border">Abhi koi Machine Number nahi hai.</div>`;
                 if (cntEl) cntEl.innerText = '0 Machines';
                 return;
             }
@@ -955,13 +1211,13 @@
                         return `${shIcon} ${w ? w.name : 'Unknown'}${e.isExtra ? ' (Ex)' : ''}`;
                     }).join(', ');
                     let qtyTxt = totSt > 0 ? `${totSt.toLocaleString('en-IN')} st` : (totAlt > 0 ? `${totAlt} hr` : 'Saved');
-                    bodyHtml = `<div class="text-[11px] font-bold text-emerald-950 truncate">${wLines}</div><div class="text-[11px] font-black text-emerald-700 mt-0.5">${qtyTxt} <span class="font-normal text-[10px] text-emerald-600">• History ↗</span></div>`;
+                    bodyHtml = `<div class="no-i18n text-[11px] font-bold text-emerald-950 truncate">${wLines}</div><div class="text-[11px] font-black text-emerald-700 mt-0.5"><span class="no-i18n">${qtyTxt}</span> <span class="font-normal text-[10px] text-emerald-600">• History ↗</span></div>`;
                 } else if (pends.length > 0) {
                     pendC++;
                     cls = 'bg-amber-50 hover:bg-amber-100/80 border-amber-400';
                     badgeCls = 'bg-amber-500 text-white';
                     statusTxt = '🔔 Approval';
-                    bodyHtml = `<div class="text-[11px] font-bold text-amber-900 truncate">${(pends[0].qty || 0).toLocaleString('en-IN')} st pending</div><div class="text-[10px] text-amber-700 mt-1">Tap for Approval</div>`;
+                    bodyHtml = `<div class="no-i18n text-[11px] font-bold text-amber-900 truncate">${(pends[0].qty || 0).toLocaleString('en-IN')} st pending</div><div class="text-[10px] text-amber-700 mt-1">Tap for Approval</div>`;
                 } else {
                     bakiC++;
                 }
@@ -969,20 +1225,17 @@
                 let stopTag = stopLog ? `<div class="mt-1.5 text-[10px] font-bold text-rose-700 bg-rose-100 border border-rose-200 px-1.5 py-0.5 rounded truncate">🔧 Band: ${stopLog.reason}</div>` : '';
 
                 return `<button type="button" onclick="onMachineCardTap('${safeNo}')" class="${cls} border-2 p-3.5 rounded-2xl text-left shadow-sm active:scale-[0.97] transition">
-                    <div class="flex justify-between items-center gap-1 mb-1.5"><span class="font-black text-base text-slate-900">${mn.no}</span><span class="${badgeCls} px-2 py-0.5 rounded-full text-[10px] font-black shrink-0">${statusTxt}</span></div>
+                    <div class="flex justify-between items-center gap-1 mb-1.5"><span class="no-i18n font-black text-base text-slate-900">${mn.no}</span><span class="${badgeCls} px-2 py-0.5 rounded-full text-[10px] font-black shrink-0">${statusTxt}</span></div>
                     ${bodyHtml}${stopTag}
                 </button>`;
             }).join('');
-            if (cntEl) cntEl.innerHTML = `<span class="text-emerald-700">🟢 ${doneC} Done</span> • <span class="text-red-600">🔴 ${bakiC} Baki</span>${pendC ? ` • <span class="text-amber-600">🔔 ${pendC} Approval</span>` : ''}`;
+            if (cntEl) cntEl.innerHTML = `<span class="text-emerald-700">🟢 Done: ${doneC}</span> • <span class="text-red-600">🔴 Baki: ${bakiC}</span>${pendC ? ` • <span class="text-amber-600">🔔 ${pendC}</span>` : ''}`;
         }
 
         function onMachineCardTap(machNo) {
             let dStr = getWorkDate(), sh = getWorkShift();
             let entries = getMachineDayEntries(machNo, dStr, sh);
-            if (entries.length > 0) {
-                openMachineHistoryModal(machNo, dStr, sh);
-                return;
-            }
+            if (entries.length > 0) { openMachineHistoryModal(machNo, dStr, sh); return; }
             let pend = pendingEntries.find(p => p && p.date === dStr && (sh === 'ALL' || (p.shift || 'Day') === sh) && (normMc(p.machineNo) === normMc(machNo) || (p.hasExtraMachine && normMc(p.extraMachineNo) === normMc(machNo))));
             if (pend) { openView('v_approvals'); return; }
             let defW = getActiveWorkers().find(w => normMc(w.defaultMachineNo) === normMc(machNo));
@@ -1007,24 +1260,24 @@
                 let qtyLbl = `${e.qty.toLocaleString('en-IN')} ${e.isAlter ? 'Hrs' : 'Stitches'}`;
                 return `<div class="bg-white p-3.5 rounded-xl border-2 border-emerald-200 shadow-sm space-y-2">
                     <div class="flex justify-between items-start gap-2">
-                        <div class="font-black text-sm text-indigo-950">${wName}</div>
+                        <div class="no-i18n font-black text-sm text-indigo-950">${wName}</div>
                         <div class="flex gap-1">${shBadge}<span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.status==='Absent'?'bg-red-100 text-red-700':(a.status==='Half'?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800')}">${a.status||'Full'}</span>${exTag}</div>
                     </div>
                     <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2 rounded-lg border text-center">
-                        <div><div class="text-[10px] text-slate-500">Design</div><div class="font-bold text-indigo-900 truncate">${e.design}</div></div>
-                        <div><div class="text-[10px] text-slate-500">Production</div><div class="font-black text-emerald-700">${qtyLbl}</div></div>
-                        <div><div class="text-[10px] text-slate-500">Frame</div><div class="font-black text-slate-800">${e.frame || 0}</div></div>
+                        <div><div class="text-[10px] text-slate-500">Design</div><div class="no-i18n font-bold text-indigo-900 truncate">${e.design}</div></div>
+                        <div><div class="text-[10px] text-slate-500">Production</div><div class="no-i18n font-black text-emerald-700">${qtyLbl}</div></div>
+                        <div><div class="text-[10px] text-slate-500">Frame</div><div class="no-i18n font-black text-slate-800">${e.frame || 0}</div></div>
                     </div>
-                    ${a.lotNo ? `<div class="text-[11px] font-bold text-purple-800">Lot: ${a.lotNo}</div>` : ''}
-                    ${a.note && a.note !== '-' ? `<div class="bg-red-50 border border-red-200 text-red-700 px-2.5 py-1.5 rounded-lg font-bold">📝 Note: ${a.note}</div>` : ''}
+                    ${a.lotNo ? `<div class="no-i18n text-[11px] font-bold text-purple-800">Lot: ${a.lotNo}</div>` : ''}
+                    ${a.note && a.note !== '-' ? `<div class="no-i18n bg-red-50 border border-red-200 text-red-700 px-2.5 py-1.5 rounded-lg font-bold">📝 Note: ${a.note}</div>` : ''}
                 </div>`;
             }).join('');
 
             document.getElementById('mh_body').innerHTML = `
                 <div class="grid grid-cols-3 gap-2 text-center">
-                    <div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Entries</div><div class="font-black text-base text-indigo-900">${entries.length}</div></div>
-                    <div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Stitches</div><div class="font-black text-base text-teal-800">${totSt.toLocaleString('en-IN')}${totAlt>0?` (+${totAlt}h)`:''}</div></div>
-                    <div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Frames</div><div class="font-black text-base text-sky-800">${totFr}</div></div>
+                    <div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Entries</div><div class="no-i18n font-black text-base text-indigo-900">${entries.length}</div></div>
+                    <div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Stitches</div><div class="no-i18n font-black text-base text-teal-800">${totSt.toLocaleString('en-IN')}${totAlt>0?` (+${totAlt}h)`:''}</div></div>
+                    <div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Frames</div><div class="no-i18n font-black text-base text-sky-800">${totFr}</div></div>
                 </div>
                 ${cardsHtml}`;
 
@@ -1038,17 +1291,17 @@
         // 3. BAKI HAZIRI & 1-TAP ROLL CALL
         function renderPendingRollCall() {
             let box = document.getElementById('mgr_pending_rollcall'), dStr = getWorkDate(), actW = getActiveWorkers();
-            if (!actW.length) { box.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-500 border">Abhi koi Active Worker nahi mila. Owner App se sync hone par yahan dikhega.</div>`; return; }
+            if (!actW.length) { box.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-500 border">Abhi koi Active Worker nahi mila.</div>`; return; }
             let doneIds = new Set(attendance.filter(a => a && a.date === dStr).map(a => a.workerId));
             let pending = actW.filter(w => !doneIds.has(w.id));
-            if (!pending.length) { box.innerHTML = `<div class="bg-emerald-50 border border-emerald-300 p-6 rounded-2xl text-center text-sm font-black text-emerald-800">✅ ${dStr} ke sabhi ${actW.length} Active Workers ki Haziri lag chuki hai!</div>`; return; }
+            if (!pending.length) { box.innerHTML = `<div class="bg-emerald-50 border border-emerald-300 p-6 rounded-2xl text-center text-sm font-black text-emerald-800">✅ <span class="no-i18n">${dStr}</span> — Sabhi ${actW.length} Workers Complete!</div>`; return; }
 
             let fixedList = pending.filter(w => !isWorkerMachineType(w)), machList = pending.filter(w => isWorkerMachineType(w)), html = '';
             if (fixedList.length) {
                 html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-indigo-200 space-y-2.5">
-                    <div class="font-black text-sm text-indigo-900">⚡ Fixed Staff — 1-Tap Haziri (${fixedList.length} Baki)</div>
+                    <div class="font-black text-sm text-indigo-900">⚡ Fixed Staff — 1-Tap (${fixedList.length} Baki)</div>
                     ${fixedList.map(w => `<div class="p-2.5 rounded-xl bg-slate-50 border flex flex-wrap justify-between items-center gap-2">
-                        <div><span class="font-bold text-sm text-slate-800">${getWorkerLabel(w)}</span> <span class="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">${w.type || 'Staff'}</span></div>
+                        <div class="no-i18n"><span class="font-bold text-sm text-slate-800">${getWorkerLabel(w)}</span> <span class="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">${w.type || 'Staff'}</span></div>
                         <div class="flex gap-1.5">
                             <button type="button" onclick="quickFixedSave('${w.id}','Full')" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">✅ Full</button>
                             <button type="button" onclick="quickFixedSave('${w.id}','Half')" class="bg-amber-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold">🌗 Half</button>
@@ -1059,8 +1312,8 @@
             }
             if (machList.length) {
                 html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-teal-200 space-y-2">
-                    <div class="font-black text-sm text-teal-900">🧵 Machine / Alter Workers (${machList.length} Baki — Touch karke Entry karein)</div>
-                    <div class="flex flex-wrap gap-2">${machList.map(w => `<button type="button" onclick="openQuickEntryModal('${w.id}','${(w.defaultMachineNo||'').replace(/'/g,"\\'")}')" class="bg-teal-50 hover:bg-teal-600 hover:text-white border border-teal-300 px-3 py-2 rounded-xl text-xs font-bold transition">${getWorkerLabel(w)}${w.defaultMachineNo ? ' ('+w.defaultMachineNo+')' : ''}</button>`).join('')}</div>
+                    <div class="font-black text-sm text-teal-900">🧵 Machine / Alter Workers (${machList.length} Baki)</div>
+                    <div class="flex flex-wrap gap-2">${machList.map(w => `<button type="button" onclick="openQuickEntryModal('${w.id}','${(w.defaultMachineNo||'').replace(/'/g,"\\'")}')" class="no-i18n bg-teal-50 hover:bg-teal-600 hover:text-white border border-teal-300 px-3 py-2 rounded-xl text-xs font-bold transition">${getWorkerLabel(w)}${w.defaultMachineNo ? ' ('+w.defaultMachineNo+')' : ''}</button>`).join('')}</div>
                 </div>`;
             }
             box.innerHTML = html;
@@ -1154,9 +1407,9 @@
         function toggleMaint(id) { mutateFloorDoc(data => { data.maintenanceLogs = data.maintenanceLogs.map(m => m.id === id ? { ...m, status: m.status === 'Stopped' ? 'Fixed' : 'Stopped' } : m); }, 'Status Updated!'); }
         function renderMaintList() {
             let box = document.getElementById('mgr_maint_list');
-            if (!maintenanceLogs.length) { box.innerHTML = '<div class="bg-white p-5 rounded-xl text-center text-xs text-slate-400 border">Koi maintenance record nahi hai.</div>'; return; }
+            if (!maintenanceLogs.length) { box.innerHTML = '<div class="bg-white p-5 rounded-xl text-center text-xs text-slate-400 border">No logs.</div>'; return; }
             box.innerHTML = maintenanceLogs.slice(0, 30).map(m => `<div class="bg-white p-3.5 rounded-xl border-l-4 ${m.status==='Stopped'?'border-red-500':'border-emerald-500'} shadow-sm flex justify-between items-center gap-2 text-xs">
-                <div><span class="bg-teal-700 text-white px-2 py-0.5 rounded font-bold mr-1">${m.machineNo}</span><span class="text-slate-500 font-semibold">${m.date}</span><div class="font-bold text-slate-800 mt-1">${m.reason}</div><div class="text-[11px] text-slate-500">Band: ${m.hrs||0}h • Part/Mech: ${m.mechanic||'-'}</div></div>
+                <div class="no-i18n"><span class="bg-teal-700 text-white px-2 py-0.5 rounded font-bold mr-1">${m.machineNo}</span><span class="text-slate-500 font-semibold">${m.date}</span><div class="font-bold text-slate-800 mt-1">${m.reason}</div><div class="text-[11px] text-slate-500">Time: ${m.hrs||0}h • Part/Mech: ${m.mechanic||'-'}</div></div>
                 <button type="button" onclick="toggleMaint('${m.id}')" class="px-2.5 py-1.5 rounded-lg font-bold text-white shrink-0 ${m.status==='Stopped'?'bg-red-600':'bg-emerald-600'}">${m.status==='Stopped'?'🔴 Band':'🟢 Chalu'}</button>
             </div>`).join('');
         }
@@ -1168,10 +1421,10 @@
         }
         function renderHandoverList() {
             let box = document.getElementById('mgr_handover_list');
-            if (!handoverNotes.length) { box.innerHTML = '<div class="bg-white p-5 rounded-xl text-center text-xs text-slate-400 border">Koi shift handover note nahi hai.</div>'; return; }
-            box.innerHTML = handoverNotes.slice(0, 30).map(h => `<div class="bg-white p-3.5 rounded-xl border border-sky-200 shadow-sm text-xs">
+            if (!handoverNotes.length) { box.innerHTML = '<div class="bg-white p-5 rounded-xl text-center text-xs text-slate-400 border">No notes.</div>'; return; }
+            box.innerHTML = handoverNotes.slice(0, 30).map(h => `<div class="no-i18n bg-white p-3.5 rounded-xl border border-sky-200 shadow-sm text-xs">
                 <div class="flex justify-between"><span class="font-black text-teal-800">${h.machineNo} <span class="bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded ml-1">${h.shift}</span></span><span class="text-slate-400">${h.date}</span></div>
-                <div class="mt-1 font-semibold">Design: <b>${h.design}</b> • Baki Frame: <b class="text-amber-700">${h.remFrames}</b></div>
+                <div class="mt-1 font-semibold">Design: <b>${h.design}</b> • Frame: <b class="text-amber-700">${h.remFrames}</b></div>
                 <div class="mt-1 text-sky-900">📌 ${h.note}</div>
             </div>`).join('');
         }
@@ -1182,11 +1435,11 @@
                 let w = workers.find(x => x && x.id === a.workerId);
                 return (w && ((w.name || '').toLowerCase().includes(q) || getWorkerCode(w).toLowerCase().includes(q))) || (a.machineNo || '').toLowerCase().includes(q) || (a.design || '').toLowerCase().includes(q);
             });
-            if (!list.length) { box.innerHTML = `<div class="bg-white p-6 rounded-xl text-center text-xs text-slate-400 border">${dStr} ko koi saved entry nahi mili.</div>`; return; }
+            if (!list.length) { box.innerHTML = `<div class="bg-white p-6 rounded-xl text-center text-xs text-slate-400 border"><span class="no-i18n">${dStr}</span> — No entries.</div>`; return; }
             box.innerHTML = list.map(a => {
                 let w = workers.find(x => x && x.id === a.workerId), isM = a.machine && a.machine !== 'NONE';
                 return `<div class="bg-white p-3 rounded-xl border shadow-sm text-xs flex justify-between items-center gap-2">
-                    <div>
+                    <div class="no-i18n">
                         <div class="font-black text-slate-800">${w ? getWorkerLabel(w) : 'Unknown'} <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${a.shift==='Night'?'bg-indigo-900 text-yellow-300':'bg-amber-100 text-amber-800'}">${a.shift||'Day'}</span></div>
                         <div class="text-slate-600 mt-0.5">${!isM ? 'Fixed Staff' : `<b>${a.machineNo||'-'}</b> • ${a.design||'-'} • <b class="text-emerald-700">${(a.qty||0).toLocaleString('en-IN')}</b> (${a.frame||0} fr)`}</div>
                         ${a.note && a.note !== '-' ? `<div class="text-red-600 font-bold mt-0.5">📝 ${a.note}</div>` : ''}
@@ -1197,7 +1450,7 @@
         }
         function sendOwnerDailyWhatsApp() {
             let dStr = getWorkDate(), dayAtt = attendance.filter(a => a && a.date === dStr);
-            let pres = dayAtt.filter(a => a.status !== 'Absent').length, abs = dayAtt.filter(a => a.status === 'Absent').length;
+            let pres = new Set(dayAtt.filter(a => a.status !== 'Absent').map(a => a.workerId)).size, abs = dayAtt.filter(a => a.status === 'Absent').length;
             let daySt = 0, nightSt = 0, fr = 0;
             dayAtt.forEach(a => {
                 if (a.machine && a.machine !== 'NONE' && !isAlterMachine(a.machine)) { if ((a.shift||'Day')==='Night') nightSt += (a.qty||0); else daySt += (a.qty||0); fr += (a.frame||0); }
@@ -1209,7 +1462,19 @@
             window.open(ph ? `https://wa.me/${ph}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
         }
 
-        // ====== WORKER STITCH ENTRY MODE ======
+        // ====== OUTSIDE WORKER STITCH ENTRY MODE ======
+        function initOutsideWorkerForm() {
+            if (!weInitialized) {
+                document.getElementById('we_date').valueAsDate = new Date();
+                document.getElementById('we_shift').value = getAutoShift();
+                resetWeDesignRows();
+                weInitialized = true;
+            }
+            refreshSelectors();
+            let firstW = document.getElementById('we_worker')?.value;
+            if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine');
+            checkWorkerDupWarning();
+        }
         function addWeDesignRow(d = '', f = '', q = '') {
             let row = document.createElement('div'); row.className = 'we-des-row grid grid-cols-12 gap-1.5 items-center';
             row.innerHTML = `<input type="text" list="base_designs_list" value="${d}" placeholder="Design" class="wed-name col-span-5 border p-2 rounded-lg bg-white text-xs font-bold"><input type="number" value="${f}" placeholder="Frame" class="wed-frame col-span-3 border p-2 rounded-lg bg-white text-xs font-bold text-center"><input type="number" value="${q}" placeholder="Stitches" oninput="syncWeTotalQty()" class="wed-qty col-span-3 border p-2 rounded-lg bg-white text-xs font-bold"><button type="button" onclick="this.closest('.we-des-row').remove(); syncWeTotalQty();" class="col-span-1 text-red-500 font-bold">&times;</button>`;
@@ -1225,6 +1490,7 @@
             box.innerText = '⚠️ Is Date aur Shift ki entry pehle se maujood hai!'; box.classList.toggle('hidden', !dup);
         }
         function openWorkerEntryMode() {
+            document.getElementById('manager_app_shell').classList.add('hidden');
             document.getElementById('worker_entry_screen').classList.remove('hidden');
             document.getElementById('we_date').valueAsDate = new Date();
             document.getElementById('we_shift').value = getAutoShift();
@@ -1235,8 +1501,14 @@
             let firstW = document.getElementById('we_worker')?.value;
             if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine');
             checkWorkerDupWarning();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
-        function closeWorkerEntryMode() { document.getElementById('worker_entry_screen').classList.add('hidden'); }
+        function closeWorkerEntryMode() {
+            if (!isManagerLoggedIn) return;
+            document.getElementById('worker_entry_screen').classList.add('hidden');
+            document.getElementById('manager_app_shell').classList.remove('hidden');
+            renderCurrentView();
+        }
         function captureDisplayPhoto(e) {
             let file = e.target.files[0]; if (!file) return;
             let fr = new FileReader();
@@ -1256,10 +1528,12 @@
             fr.readAsDataURL(file);
             e.target.value = '';
         }
-        function submitWorkerPendingEntry(e) {
+        async function submitWorkerPendingEntry(e) {
             e.preventDefault();
             let wId = document.getElementById('we_worker').value, date = document.getElementById('we_date').value, shift = document.getElementById('we_shift').value, qty = parseFloat(document.getElementById('we_qty').value) || 0;
             if (!wId || qty <= 0) { alert('Worker aur Stitches sahi dalein!'); return; }
+            let btn = document.getElementById('we_submit_btn');
+            if (btn) btn.disabled = true;
             let items = [];
             document.querySelectorAll('#we_design_rows .we-des-row').forEach(r => { let dn = r.querySelector('.wed-name').value.trim(), fr = parseFloat(r.querySelector('.wed-frame').value)||0, q = parseFloat(r.querySelector('.wed-qty').value)||0; if (dn||fr||q) items.push({ design: dn||'-', frame: fr, qty: q }); });
             let totFr = items.reduce((s, i) => s + i.frame, 0), desStr = items.map(i => i.design).filter(x => x !== '-').join(', ') || '-';
@@ -1274,18 +1548,28 @@
                 submittedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
             };
             let hoNote = (document.getElementById('we_ho_note').value || '').trim(), hoRem = parseFloat(document.getElementById('we_ho_rem').value) || 0;
-            mutateFloorDoc(data => {
+            let ok = await mutateFloorDoc(data => {
                 data.pendingEntries.push(entry);
                 if (hoNote || hoRem > 0) data.handoverNotes.unshift({ id: 'HO_' + Date.now(), date, shift: shift === 'Day' ? 'Day → Night' : 'Night → Day', machineNo: entry.machineNo, design: desStr, remFrames: hoRem, note: hoNote || 'Next shift handover' });
-            }, '✅ Entry Approval Ke Liye Bhej Di Gayi!');
-            document.getElementById('we_qty').value = ''; document.getElementById('we_note').value = ''; document.getElementById('we_photo_thumb').value = ''; document.getElementById('we_photo_preview').classList.add('hidden');
-            resetWeDesignRows();
+            }, '✅ Entry Approval Ke Liye Bhej Di Gayi!', !isManagerLoggedIn);
+            if (btn) btn.disabled = false;
+            if (ok) {
+                document.getElementById('we_qty').value = ''; document.getElementById('we_note').value = '';
+                document.getElementById('we_ho_note').value = ''; document.getElementById('we_ho_rem').value = '';
+                document.getElementById('we_photo_thumb').value = ''; document.getElementById('we_photo_preview').classList.add('hidden');
+                document.getElementById('we_has_extra').checked = false; document.getElementById('we_extra_box').classList.add('hidden');
+                document.getElementById('we_ex_qty').value = ''; document.getElementById('we_ex_frame').value = ''; document.getElementById('we_ex_design').value = '';
+                resetWeDesignRows();
+                checkWorkerDupWarning();
+            }
         }
 
         function showToast(m) { let t = document.getElementById('toast'); document.getElementById('toastMsg').innerText = m; t.classList.remove('opacity-0'); setTimeout(() => t.classList.add('opacity-0'), 2800); }
 
         document.getElementById('work_date').valueAsDate = new Date();
         document.getElementById('work_shift').value = 'ALL';
+        initOutsideWorkerForm();
+        applyAppLanguage(document.body);
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('./sw.js').then(r => r.update()).catch(() => {});
         }
