@@ -16,8 +16,8 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <style>
         body { background-color: #f1f5f9; font-family: sans-serif; padding-bottom: 85px; }
-        .view-sec, .modal { display: none; }
-        .view-sec.active { display: block; }
+        .view-sec, .sub-panel, .modal { display: none; }
+        .view-sec.active, .sub-panel.active { display: block; }
         .modal.active { display: flex; }
         #toast { pointer-events: none; transition: opacity 0.3s ease; }
     </style>
@@ -28,7 +28,6 @@
     <!-- OUTSIDE SCREEN: DIRECT WORKER PRODUCTION ENTRY (NO LOGIN) -->
     <!-- ========================================================= -->
     <div id="worker_entry_screen" class="min-h-screen bg-slate-100 pb-12">
-        <!-- WORKER TOP BAR WITH 3-LANGUAGE & CORNER MANAGER LOGIN -->
         <div class="sticky top-0 z-40 bg-teal-800 text-white px-3 py-2.5 shadow-md">
             <div class="max-w-2xl mx-auto flex flex-wrap justify-between items-center gap-2">
                 <div class="flex items-center gap-2 min-w-0">
@@ -50,11 +49,9 @@
                         <i class="fa-solid fa-download"></i>
                     </button>
                     <button type="button" onclick="forceReconnectLive()" class="sync-lbl-el no-i18n bg-teal-900 border border-teal-600 px-2 py-1.5 rounded-lg text-[10px] font-bold">⏳ Sync</button>
-                    <!-- CORNER MANAGER LOGIN BUTTON (SHOWN WHEN LOGGED OUT) -->
                     <button type="button" id="we_mgr_login_btn" onclick="openManagerLoginModal()" class="bg-amber-500 hover:bg-amber-600 text-indigo-950 px-2.5 py-1.5 rounded-lg text-[11px] font-black shadow">
                         <i class="fa-solid fa-user-tie mr-1"></i> Manager Login
                     </button>
-                    <!-- BACK TO MANAGER PANEL BUTTON (SHOWN IF MANAGER OPENED WORKER MODE) -->
                     <button type="button" id="we_back_mgr_btn" onclick="closeWorkerEntryMode()" class="hidden bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1.5 rounded-lg text-[11px] font-black shadow">
                         <i class="fa-solid fa-arrow-left mr-1"></i> Manager Panel
                     </button>
@@ -64,7 +61,7 @@
 
         <div class="max-w-lg mx-auto p-3">
             <div id="we_empty_alert" class="hidden mb-3 bg-amber-50 border-2 border-amber-400 p-3 rounded-xl text-xs text-amber-950 font-semibold">
-                ⏳ Workers aur Machines load ho rahe hain... Agar list khali rahe toh Firebase Rules publish check karein.
+                ⏳ Workers aur Machines load ho rahe hain... Agar list khali rahe toh Firebase Rules check karein.
             </div>
 
             <div class="bg-white rounded-2xl shadow-xl border border-teal-200 overflow-hidden">
@@ -90,12 +87,19 @@
                     <div>
                         <label class="block text-xs font-bold mb-1">Apna Naam / ID Chunein *</label>
                         <input type="text" id="we_worker_search" onkeyup="filterWeWorkerSelect(this.value)" placeholder="🔍 Apna Naam ya ID likhein..." class="w-full border border-b-0 border-indigo-300 p-2 rounded-t-lg bg-white text-xs font-semibold outline-none">
-                        <select id="we_worker" onchange="applyWorkerDefaultMachine(this.value, 'we_machno', 'we_machine'); checkWorkerDupWarning();" required class="no-i18n w-full border border-indigo-300 p-2.5 rounded-b-lg bg-indigo-50/50 font-bold text-sm"></select>
+                        <select id="we_worker" onchange="applyWorkerDefaultMachine(this.value, 'we_machno', 'we_machine', 'we_run_heads'); checkWorkerDupWarning();" required class="no-i18n w-full border border-indigo-300 p-2.5 rounded-b-lg bg-indigo-50/50 font-bold text-sm"></select>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <div><label class="block text-xs font-bold text-teal-800 mb-1">Machine No. *</label><select id="we_machno" onchange="autoSelectMachineType('we_machno', 'we_machine')" required class="no-i18n w-full border border-teal-300 p-2.5 rounded-lg bg-teal-50 font-bold text-sm"></select></div>
-                        <div><label class="block text-xs font-bold mb-1">Machine Type *</label><select id="we_machine" required class="no-i18n w-full border p-2.5 rounded-lg bg-slate-50 font-semibold text-sm"></select></div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div><label class="block text-xs font-bold text-teal-800 mb-1">Machine No. *</label><select id="we_machno" onchange="autoSelectMachineType('we_machno', 'we_machine', 'we_run_heads')" required class="no-i18n w-full border border-teal-300 p-2.5 rounded-lg bg-teal-50 font-bold text-xs"></select></div>
+                        <div>
+                            <label class="block text-xs font-bold text-purple-800 mb-1">Running Heads</label>
+                            <div class="flex gap-1">
+                                <input type="number" step="any" id="we_run_heads" placeholder="Auto" class="w-full border border-purple-300 p-2 rounded-lg bg-purple-50 font-black text-xs text-purple-950">
+                                <button type="button" onclick="toggleHalfHeads('we_machno','we_run_heads')" class="bg-purple-200 text-purple-950 px-1.5 rounded-lg text-[10px] font-black shrink-0">½</button>
+                            </div>
+                        </div>
+                        <div><label class="block text-xs font-bold mb-1">Machine Type *</label><select id="we_machine" required class="no-i18n w-full border p-2.5 rounded-lg bg-slate-50 font-semibold text-xs"></select></div>
                     </div>
 
                     <div>
@@ -109,6 +113,7 @@
                             <button type="button" onclick="addWeDesignRow()" class="bg-indigo-600 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold">+ Add Design</button>
                         </div>
                         <div id="we_design_rows" class="space-y-2"></div>
+                        <div class="text-[10px] text-slate-500">Naya Design No. list mein na ho toh seedha type kar dein.</div>
                     </div>
 
                     <div>
@@ -118,12 +123,16 @@
 
                     <div class="bg-amber-50 border-2 border-amber-200 p-3 rounded-xl">
                         <label class="flex items-center gap-2 cursor-pointer font-bold text-amber-900 text-xs select-none">
-                            <input type="checkbox" id="we_has_extra" onchange="document.getElementById('we_extra_box').classList.toggle('hidden', !this.checked)" class="w-4 h-4 accent-amber-600">
+                            <input type="checkbox" id="we_has_extra" onchange="document.getElementById('we_extra_box').classList.toggle('hidden', !this.checked); if(this.checked) autoSelectMachineType('we_ex_machno','we_ex_machine','we_ex_run_heads');" class="w-4 h-4 accent-amber-600">
                             <span>➕ Extra Machine Chalayi Hai? (Optional)</span>
                         </label>
                         <div id="we_extra_box" class="hidden space-y-2 mt-3 pt-2 border-t border-amber-200">
-                            <div class="grid grid-cols-2 gap-2">
-                                <select id="we_ex_machno" onchange="autoSelectMachineType('we_ex_machno', 'we_ex_machine')" class="no-i18n border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold"></select>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <select id="we_ex_machno" onchange="autoSelectMachineType('we_ex_machno', 'we_ex_machine', 'we_ex_run_heads')" class="no-i18n border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold"></select>
+                                <div class="flex gap-1">
+                                    <input type="number" step="any" id="we_ex_run_heads" placeholder="Heads" class="w-full border border-amber-300 p-2 rounded-lg bg-white text-xs font-bold">
+                                    <button type="button" onclick="toggleHalfHeads('we_ex_machno','we_ex_run_heads')" class="bg-amber-200 text-amber-950 px-1.5 rounded text-[10px] font-black">½</button>
+                                </div>
                                 <select id="we_ex_machine" class="no-i18n border border-amber-300 p-2 rounded-lg bg-white text-xs font-semibold"></select>
                             </div>
                             <div class="grid grid-cols-2 gap-2">
@@ -179,7 +188,6 @@
                     <i class="fa-solid fa-user-tie mr-1"></i> Manager Panel Kholein
                 </button>
             </form>
-
             <div class="mt-3 pt-2.5 border-t border-slate-200 text-[10px] font-bold text-emerald-700">🔒 Secured by Firebase Cloud</div>
         </div>
     </div>
@@ -188,7 +196,6 @@
     <!-- LOGGED-IN MANAGER PANEL SHELL                             -->
     <!-- ========================================================= -->
     <div id="manager_app_shell" class="hidden">
-        <!-- TOP STICKY HEADER -->
         <header class="sticky top-0 z-40 bg-indigo-950 text-white px-3.5 py-2.5 shadow-md">
             <div class="w-full flex flex-wrap justify-between items-center gap-2">
                 <div class="flex items-center gap-2.5 min-w-0 cursor-pointer" onclick="openView('v_home')">
@@ -199,18 +206,13 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <!-- 3-LANGUAGE SWITCHER IN MANAGER HEADER -->
                     <div class="no-i18n flex items-center bg-indigo-900 p-0.5 rounded-lg border border-indigo-700 text-[10px] font-black">
                         <button type="button" onclick="setAppLanguage('en')" data-lang-btn="en" class="lang-btn px-1.5 py-1 rounded bg-amber-400 text-indigo-950">EN</button>
                         <button type="button" onclick="setAppLanguage('hi')" data-lang-btn="hi" class="lang-btn px-1.5 py-1 rounded text-indigo-200">हिं</button>
                         <button type="button" onclick="setAppLanguage('gu')" data-lang-btn="gu" class="lang-btn px-1.5 py-1 rounded text-indigo-200">ગુજ</button>
                     </div>
-                    <button id="hdr_install_btn" onclick="triggerPwaInstall()" class="hidden bg-emerald-600 hover:bg-emerald-700 px-2 py-1.5 rounded-lg text-[11px] font-bold">
-                        <i class="fa-solid fa-download"></i>
-                    </button>
-                    <button onclick="openWorkerEntryMode()" class="bg-teal-600 hover:bg-teal-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold" title="Worker Stitch Entry">
-                        <i class="fa-solid fa-helmet-safety"></i>
-                    </button>
+                    <button id="hdr_install_btn" onclick="triggerPwaInstall()" class="hidden bg-emerald-600 hover:bg-emerald-700 px-2 py-1.5 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-download"></i></button>
+                    <button onclick="openWorkerEntryMode()" class="bg-teal-600 hover:bg-teal-700 px-2.5 py-1.5 rounded-lg text-[11px] font-bold" title="Worker Stitch Entry"><i class="fa-solid fa-helmet-safety"></i></button>
                     <button type="button" onclick="forceReconnectLive()" class="sync-lbl-el no-i18n bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 px-2 py-1.5 rounded-lg text-[10px] font-bold" title="Tap to refresh live">⏳ Sync</button>
                     <button onclick="logoutManager()" class="bg-red-600 hover:bg-red-700 px-2.5 py-1.5 rounded-lg text-xs font-bold" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></button>
                 </div>
@@ -241,6 +243,8 @@
 
             <!-- VIEW 1: MANAGER HOME -->
             <section id="v_home" class="view-sec active space-y-4">
+                <div id="mgr_alerts_strip" class="hidden space-y-2"></div>
+
                 <div class="bg-gradient-to-r from-indigo-900 to-indigo-700 text-white p-4 rounded-2xl shadow-md">
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                         <div>
@@ -266,6 +270,13 @@
                         <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-bell"></i></div>
                         <div class="font-black text-sm md:text-base text-slate-800">Approvals (Manjuri)</div>
                         <div class="text-[11px] text-slate-500 mt-0.5">Worker photo dekhein & 1-click approve</div>
+                    </button>
+
+                    <button type="button" onclick="openView('v_lots')" class="bg-gradient-to-br from-purple-50 to-white hover:from-purple-100/70 p-4 rounded-2xl shadow-sm border-2 border-purple-300 text-left relative transition active:scale-[0.98]">
+                        <span id="tile_lot_badge" class="no-i18n absolute top-3 right-3 bg-purple-700 text-white text-[10px] font-black px-2 py-0.5 rounded-full">0 Run</span>
+                        <div class="w-11 h-11 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-layer-group"></i></div>
+                        <div class="font-black text-sm md:text-base text-purple-950">Lot Status & Tracking</div>
+                        <div class="text-[11px] text-slate-600 mt-0.5">Piece×Head, Machine Days, Area Fit & Edit</div>
                     </button>
 
                     <button type="button" onclick="openView('v_machines')" class="bg-white hover:bg-teal-50 p-4 rounded-2xl shadow-sm border-2 border-teal-200 text-left relative transition active:scale-[0.98]">
@@ -295,15 +306,82 @@
                         <div class="text-[11px] text-slate-500 mt-0.5">Agli shift ke liye baki frame & note</div>
                     </button>
 
-                    <button type="button" onclick="openView('v_today')" class="bg-white hover:bg-emerald-50 p-4 rounded-2xl shadow-sm border-2 border-emerald-200 text-left transition active:scale-[0.98]">
-                        <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl mb-2.5"><i class="fa-solid fa-clipboard-list"></i></div>
-                        <div class="font-black text-sm md:text-base text-slate-800">Aaj Ka Kaam & Notes</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">Saved list aur worker search dekhein</div>
+                    <button type="button" onclick="openView('v_today')" class="col-span-2 md:col-span-3 bg-white hover:bg-emerald-50 p-4 rounded-2xl shadow-sm border-2 border-emerald-200 text-left transition active:scale-[0.98] flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-clipboard-list"></i></div>
+                        <div>
+                            <div class="font-black text-sm md:text-base text-slate-800">Aaj Ka Kaam & Notes</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5">Saved entries, Low-Stitch alerts & worker search</div>
+                        </div>
                     </button>
                 </div>
             </section>
 
-            <!-- VIEW 2: APPROVALS -->
+            <!-- VIEW 2: MANAGER LIVE LOT STATUS & TRACKING -->
+            <section id="v_lots" class="view-sec space-y-3">
+                <div class="flex flex-wrap justify-between items-center gap-2 bg-white p-3 rounded-2xl border border-purple-200 shadow-sm">
+                    <button type="button" onclick="openView('v_home')" class="bg-purple-100 text-purple-900 px-3 py-1.5 rounded-lg text-xs font-black"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
+                    <h2 class="font-black text-sm md:text-base text-purple-950">📦 Lot Status & Tracking</h2>
+                    <div class="flex gap-1.5">
+                        <button type="button" id="stab_ml_track" onclick="openLotSubTab('ml_track')" class="bg-purple-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">📊 Live Tracker</button>
+                        <button type="button" id="stab_ml_form" onclick="cancelEditLot(); openLotSubTab('ml_form');" class="bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold">+ Naya Lot</button>
+                    </div>
+                </div>
+
+                <div id="ml_track" class="sub-panel active space-y-3">
+                    <div class="flex flex-wrap gap-2">
+                        <input type="text" id="lot_dash_search" onkeyup="renderLotDashboard()" placeholder="🔍 Lot, Party ya Design..." class="flex-1 min-w-[160px] border border-purple-300 px-3 py-2 rounded-xl bg-white text-xs font-semibold outline-none">
+                        <select id="lot_dash_status" onchange="renderLotDashboard()" class="border border-purple-300 px-3 py-2 rounded-xl bg-white text-xs font-bold">
+                            <option value="ALL">All Lots</option>
+                            <option value="Running">🟢 Running</option>
+                            <option value="Completed">✅ Completed</option>
+                        </select>
+                    </div>
+                    <div id="lot_dash_list" class="space-y-3"></div>
+                </div>
+
+                <div id="ml_form" class="sub-panel bg-white p-4 rounded-2xl border border-purple-200 shadow-sm">
+                    <div class="flex justify-between items-center mb-3 pb-2 border-b">
+                        <h3 id="lot_form_title" class="font-black text-sm text-purple-900">➕ Naya / Edit Lot</h3>
+                        <button type="button" onclick="openQuickDesignModal('lot')" class="bg-emerald-100 text-emerald-900 border border-emerald-300 px-2.5 py-1 rounded-lg text-[11px] font-bold">+ Naya Design</button>
+                    </div>
+                    <form id="lot_form" onsubmit="saveLot(event)" class="space-y-3 text-xs">
+                        <input type="hidden" id="lot_edit_id">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label class="block font-bold mb-1">Lot No. *</label><input type="text" id="lot_no" placeholder="LOT-101" required class="w-full border border-purple-300 p-2 rounded-lg font-black"></div>
+                            <div><label class="block font-bold mb-1">Party Name</label><input type="text" id="lot_party" placeholder="Optional" class="w-full border p-2 rounded-lg"></div>
+                            <div><label class="block font-bold mb-1">Design No. *</label><input type="text" id="lot_design" list="base_designs_list" placeholder="1370" required oninput="updateLotCalcPreview()" class="w-full border border-emerald-300 p-2 rounded-lg font-black"></div>
+                            <div><label class="block font-bold mb-1">Mode</label><select id="lot_mode" onchange="onLotMasterModeChange()" class="w-full border p-2 rounded-lg font-bold"><option value="parts">Part-Wise (C, P, K, B)</option><option value="allover">ALL OVER</option></select></div>
+                        </div>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 bg-purple-50/60 p-2.5 rounded-xl border border-purple-200">
+                            <div><label class="block font-bold mb-1">Total Pieces *</label><input type="number" id="lot_pieces" value="50" min="1" required oninput="updateLotCalcPreview()" class="w-full border-2 border-purple-400 p-2 rounded-lg bg-white font-black"></div>
+                            <div><label class="block font-bold mb-1">Buffer Pcs</label><input type="number" id="lot_buffer" value="0" min="0" oninput="updateLotCalcPreview()" class="w-full border p-2 rounded-lg bg-white font-bold"></div>
+                            <div><label class="block font-bold mb-1">Start Date</label><input type="date" id="lot_start_date" class="w-full border p-2 rounded-lg bg-white font-bold"></div>
+                            <div><label class="block font-bold text-rose-700 mb-1">Due Date</label><input type="date" id="lot_due_date" class="w-full border border-rose-300 p-2 rounded-lg bg-white font-bold"></div>
+                        </div>
+                        <div class="border border-indigo-200 bg-indigo-50/40 p-2.5 rounded-xl space-y-2">
+                            <div class="flex justify-between items-center">
+                                <span class="font-black text-indigo-950">Part × Head/Pc & Area(mm)</span>
+                                <div class="flex gap-1">
+                                    <button type="button" onclick="applyLotPartsPreset()" class="bg-indigo-100 text-indigo-900 px-2 py-1 rounded text-[10px] font-bold">C,P,K,B</button>
+                                    <button type="button" onclick="addLotPartRow()" class="bg-indigo-600 text-white px-2.5 py-1 rounded text-[10px] font-bold">+ Part</button>
+                                </div>
+                            </div>
+                            <div id="lot_parts_container" class="space-y-1.5"></div>
+                            <div id="lot_calc_preview" class="bg-white border border-purple-200 p-2 rounded-lg text-[11px] font-bold text-purple-950"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label class="block font-bold mb-1">Status</label><select id="lot_status" class="w-full border p-2 rounded-lg font-bold"><option value="Running">🟢 Running</option><option value="Completed">✅ Completed</option></select></div>
+                            <div><label class="block font-bold mb-1">Note</label><input type="text" id="lot_notes" placeholder="Optional" class="w-full border p-2 rounded-lg"></div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="submit" id="lot_btn_save" class="w-full bg-purple-700 hover:bg-purple-800 text-white font-black py-3 rounded-xl shadow text-sm">Save Lot</button>
+                            <button type="button" id="lot_btn_cancel" onclick="cancelEditLot(); openLotSubTab('ml_track');" class="hidden bg-slate-300 text-slate-800 px-4 rounded-xl font-bold">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- VIEW 3: APPROVALS -->
             <section id="v_approvals" class="view-sec space-y-3">
                 <div class="flex justify-between items-center">
                     <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -313,7 +391,7 @@
                 <div id="mgr_approvals_list" class="space-y-3"></div>
             </section>
 
-            <!-- VIEW 3: LIVE MACHINE GRID (RED=BAKI, GREEN=DONE + HISTORY) -->
+            <!-- VIEW 4: LIVE MACHINE GRID -->
             <section id="v_machines" class="view-sec space-y-3">
                 <div class="flex flex-wrap justify-between items-center gap-2">
                     <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -326,7 +404,7 @@
                 <div id="mgr_machine_grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3"></div>
             </section>
 
-            <!-- VIEW 4: BAKI HAZIRI & 1-TAP ROLL CALL -->
+            <!-- VIEW 5: BAKI HAZIRI & 1-TAP ROLL CALL -->
             <section id="v_haziri" class="view-sec space-y-4">
                 <div class="flex justify-between items-center">
                     <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -336,7 +414,7 @@
                 <div id="mgr_pending_rollcall" class="space-y-4"></div>
             </section>
 
-            <!-- VIEW 5: MACHINE BAND / MAINTENANCE LOG -->
+            <!-- VIEW 6: MACHINE BAND / MAINTENANCE LOG -->
             <section id="v_maint" class="view-sec space-y-4">
                 <div class="flex justify-between items-center">
                     <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -361,7 +439,7 @@
                         </div>
                         <div class="flex gap-2">
                             <input type="text" id="mt_reason" required placeholder="Machine band hone ka karan likhein..." class="flex-1 border border-rose-300 p-2.5 rounded-lg">
-                            <button type="button" onclick="startVoice('mt_reason')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold" title="Bol kar likhein"><i class="fa-solid fa-microphone"></i></button>
+                            <button type="button" onclick="startVoice('mt_reason')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold"><i class="fa-solid fa-microphone"></i></button>
                         </div>
                     </div>
                     <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-black py-3 rounded-xl shadow text-sm">Save Machine Log</button>
@@ -369,7 +447,7 @@
                 <div id="mgr_maint_list" class="space-y-2.5"></div>
             </section>
 
-            <!-- VIEW 6: SHIFT HANDOVER NOTES -->
+            <!-- VIEW 7: SHIFT HANDOVER NOTES -->
             <section id="v_handover" class="view-sec space-y-4">
                 <div class="flex justify-between items-center">
                     <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -392,7 +470,7 @@
                         </div>
                         <div class="flex gap-2">
                             <input type="text" id="ho_note" required placeholder="Agli shift ke liye note..." class="flex-1 border border-sky-300 p-2.5 rounded-lg">
-                            <button type="button" onclick="startVoice('ho_note')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold" title="Bol kar likhein"><i class="fa-solid fa-microphone"></i></button>
+                            <button type="button" onclick="startVoice('ho_note')" class="bg-indigo-600 text-white px-3.5 rounded-lg font-bold"><i class="fa-solid fa-microphone"></i></button>
                         </div>
                     </div>
                     <button type="submit" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-xl shadow text-sm">Save Handover Note</button>
@@ -400,7 +478,7 @@
                 <div id="mgr_handover_list" class="space-y-2.5"></div>
             </section>
 
-            <!-- VIEW 7: AAJ KA KAAM & NOTES -->
+            <!-- VIEW 8: AAJ KA KAAM & NOTES -->
             <section id="v_today" class="view-sec space-y-3">
                 <div class="flex flex-wrap justify-between items-center gap-2">
                     <button type="button" onclick="openView('v_home')" class="bg-white border px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-arrow-left mr-1"></i> Home</button>
@@ -409,17 +487,42 @@
                 </div>
                 <div id="mgr_today_list" class="space-y-2"></div>
             </section>
-
         </main>
 
         <!-- BOTTOM NAVIGATION BAR -->
         <nav class="fixed bottom-0 w-full bg-white border-t flex justify-around text-[11px] font-bold z-[100] py-2 shadow-lg">
             <button onclick="openView('v_home')" id="bnav_v_home" class="bnav-btn flex flex-col items-center text-indigo-700"><i class="fa-solid fa-house text-base mb-0.5"></i> Home</button>
+            <button onclick="openView('v_lots')" id="bnav_v_lots" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-layer-group text-base mb-0.5"></i> Lots</button>
             <button onclick="openView('v_approvals')" id="bnav_v_approvals" class="bnav-btn flex flex-col items-center text-slate-500 relative"><i class="fa-solid fa-bell text-base mb-0.5"></i> Approval<span id="bnav_app_badge" class="hidden no-i18n absolute -top-1 right-0 bg-red-600 text-white px-1.5 rounded-full text-[9px]">0</span></button>
             <button onclick="openView('v_machines')" id="bnav_v_machines" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-microchip text-base mb-0.5"></i> M/C Grid</button>
             <button onclick="openView('v_haziri')" id="bnav_v_haziri" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-user-check text-base mb-0.5"></i> Haziri</button>
-            <button onclick="openView('v_maint')" id="bnav_v_maint" class="bnav-btn flex flex-col items-center text-slate-500"><i class="fa-solid fa-wrench text-base mb-0.5"></i> Repair</button>
         </nav>
+    </div>
+
+    <!-- QUICK ADD DESIGN MODAL (FOR MANAGER PANEL) -->
+    <div id="quickDesignModal" class="modal fixed inset-0 bg-black bg-opacity-65 z-[140] items-center justify-center p-3">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-emerald-700 text-white p-4 flex justify-between items-center shrink-0">
+                <h3 class="font-black text-base"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Quick Add Design Number</h3>
+                <button type="button" onclick="closeModal('quickDesignModal')" class="text-2xl font-bold px-2">&times;</button>
+            </div>
+            <form onsubmit="saveQuickDesign(event)" class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+                <input type="hidden" id="qd_source">
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div><label class="block font-bold text-emerald-900 mb-1">Design No. *</label><input type="text" id="qd_code" placeholder="e.g. 1420" required oninput="updateQdPreview()" class="w-full border-2 border-emerald-300 p-2 rounded-lg font-black bg-emerald-50 text-sm"></div>
+                    <div><label class="block font-bold text-indigo-900 mb-1">Type</label><select id="qd_mode" onchange="onQdModeChange()" class="w-full border border-indigo-300 p-2 rounded-lg bg-indigo-50 font-bold"><option value="parts">Part-Wise (C, P, K, B)</option><option value="allover">ALL OVER</option></select></div>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-slate-700">Parts & Stitches</span>
+                        <button type="button" onclick="addQdPartRow()" class="bg-emerald-600 text-white px-2.5 py-1 rounded text-[11px] font-bold">+ Part</button>
+                    </div>
+                    <div id="qd_parts_container" class="space-y-1.5"></div>
+                    <div id="qd_preview" class="text-[11px] font-bold text-indigo-800 pt-1"></div>
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3 rounded-xl shadow text-sm">✓ Save & Auto-Select Design</button>
+            </form>
+        </div>
     </div>
 
     <!-- MACHINE DAY HISTORY MODAL (NO SALARY DATA) -->
@@ -437,7 +540,7 @@
         </div>
     </div>
 
-    <!-- QUICK MACHINE STITCH ENTRY MODAL -->
+    <!-- QUICK MACHINE STITCH ENTRY MODAL (WITH RUNNING HEADS + QUICK DESIGN ADD) -->
     <div id="quickEntryModal" class="modal fixed inset-0 bg-black bg-opacity-60 z-[120] items-center justify-center p-3">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
             <div class="bg-teal-700 text-white p-4 flex justify-between items-center shrink-0">
@@ -472,15 +575,23 @@
                 </div>
 
                 <div id="qe_mach_section" class="space-y-2.5 bg-slate-50 p-3 rounded-xl border border-teal-200">
-                    <div class="flex justify-between items-center">
+                    <div class="flex flex-wrap justify-between items-center gap-1">
                         <span class="font-black text-teal-900">Machine & Production</span>
-                        <button type="button" onclick="repeatLastDesignForMachine()" class="bg-indigo-100 hover:bg-indigo-200 text-indigo-800 px-2.5 py-1 rounded-lg font-bold text-[11px]">
-                            <i class="fa-solid fa-clock-rotate-left mr-1"></i> Kal Wala Design Repeat
-                        </button>
+                        <div class="flex gap-1.5">
+                            <button type="button" onclick="openQuickDesignModal('qe')" class="bg-emerald-600 text-white px-2 py-1 rounded-lg font-bold text-[10px]">+ Naya Design</button>
+                            <button type="button" onclick="repeatLastDesignForMachine()" class="bg-indigo-100 text-indigo-800 px-2 py-1 rounded-lg font-bold text-[10px]"><i class="fa-solid fa-clock-rotate-left mr-1"></i> Repeat</button>
+                        </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div><label class="block font-bold mb-1">Machine No.</label><select id="qe_machno" onchange="autoSelectMachineType('qe_machno','qe_machine')" class="no-i18n w-full border border-teal-300 p-2 rounded-lg bg-white font-bold"></select></div>
-                        <div><label class="block font-bold mb-1">Machine / Alter</label><select id="qe_machine" class="no-i18n w-full border p-2 rounded-lg bg-white font-semibold"></select></div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div><label class="block font-bold mb-1">Machine No.</label><select id="qe_machno" onchange="autoSelectMachineType('qe_machno','qe_machine','qe_run_heads')" class="no-i18n w-full border border-teal-300 p-2 rounded-lg bg-white font-bold"></select></div>
+                        <div>
+                            <label class="block font-bold text-purple-800 mb-1">Running Heads</label>
+                            <div class="flex gap-1">
+                                <input type="number" step="any" id="qe_run_heads" placeholder="Auto" class="w-full border border-purple-300 p-2 rounded-lg bg-purple-50 font-black">
+                                <button type="button" onclick="toggleHalfHeads('qe_machno','qe_run_heads')" class="bg-purple-200 text-purple-950 px-1.5 rounded font-black text-[10px]">½</button>
+                            </div>
+                        </div>
+                        <div><label class="block font-bold mb-1">Rule / Alter</label><select id="qe_machine" class="no-i18n w-full border p-2 rounded-lg bg-white font-semibold"></select></div>
                     </div>
                     <div class="grid grid-cols-3 gap-2">
                         <div><label class="block font-bold mb-1">Design No.</label><input type="text" id="qe_design" list="base_designs_list" placeholder="e.g. 1370-C" class="w-full border p-2 rounded-lg bg-white font-bold"></div>
@@ -489,8 +600,8 @@
                     </div>
                     <div id="qe_typo_warn" class="hidden bg-red-100 border border-red-400 text-red-800 p-2 rounded-lg font-bold"></div>
                     <div class="grid grid-cols-2 gap-2 pt-1">
-                        <label class="flex items-center gap-1.5 font-bold text-indigo-900 cursor-pointer"><input type="checkbox" id="qe_shared" onchange="document.getElementById('qe_w2_wrap').classList.toggle('hidden',!this.checked)" class="w-4 h-4 accent-indigo-600"> 50-50 Shared (2 Workers)?</label>
-                        <div><select id="qe_lot" class="no-i18n w-full border border-purple-200 p-1.5 rounded-lg bg-purple-50 text-[11px] font-bold"></select></div>
+                        <label class="flex items-center gap-1.5 font-bold text-indigo-900 cursor-pointer"><input type="checkbox" id="qe_shared" onchange="document.getElementById('qe_w2_wrap').classList.toggle('hidden',!this.checked)" class="w-4 h-4 accent-indigo-600"> 50-50 Shared?</label>
+                        <div><select id="qe_lot" onchange="onQeLotSelect(this.value)" class="no-i18n w-full border border-purple-200 p-1.5 rounded-lg bg-purple-50 text-[11px] font-bold"></select></div>
                     </div>
                     <div id="qe_w2_wrap" class="hidden">
                         <label class="block font-bold text-indigo-800 mb-1">2nd Partner Worker *</label>
@@ -536,12 +647,22 @@
                     <div><label class="block font-bold mb-1">Date</label><input type="date" id="ea_date" required class="w-full border p-2 rounded-lg font-bold"></div>
                     <div><label class="block font-bold mb-1">Shift</label><select id="ea_shift" class="w-full border p-2 rounded-lg font-bold"><option value="Day">☀️ Day</option><option value="Night">🌙 Night</option></select></div>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div><label class="block font-bold mb-1">Machine No.</label><select id="ea_machno" onchange="autoSelectMachineType('ea_machno','ea_machine')" class="no-i18n w-full border p-2 rounded-lg font-bold bg-teal-50"></select></div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div><label class="block font-bold mb-1">Machine No.</label><select id="ea_machno" onchange="autoSelectMachineType('ea_machno','ea_machine','ea_run_heads')" class="no-i18n w-full border p-2 rounded-lg font-bold bg-teal-50"></select></div>
+                    <div>
+                        <label class="block font-bold text-purple-800 mb-1">Heads</label>
+                        <div class="flex gap-1">
+                            <input type="number" step="any" id="ea_run_heads" class="w-full border border-purple-300 p-2 rounded-lg font-black">
+                            <button type="button" onclick="toggleHalfHeads('ea_machno','ea_run_heads')" class="bg-purple-200 text-purple-950 px-1.5 rounded font-black text-[10px]">½</button>
+                        </div>
+                    </div>
                     <div><label class="block font-bold mb-1">Machine Type</label><select id="ea_machine" class="no-i18n w-full border p-2 rounded-lg font-semibold"></select></div>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
-                    <div><label class="block font-bold mb-1">Design</label><input type="text" id="ea_design" class="w-full border p-2 rounded-lg font-bold"></div>
+                    <div>
+                        <div class="flex justify-between items-center mb-1"><label class="font-bold">Design</label><button type="button" onclick="openQuickDesignModal('ea')" class="text-[10px] text-emerald-700 font-black underline">+New</button></div>
+                        <input type="text" id="ea_design" list="base_designs_list" class="w-full border p-2 rounded-lg font-bold">
+                    </div>
                     <div><label class="block font-bold mb-1">Total Stitches</label><input type="number" step="any" id="ea_qty" oninput="checkTypoShield('ea_qty','ea_machine','ea_typo_warn')" required class="w-full border-2 border-emerald-400 p-2 rounded-lg font-black bg-emerald-50"></div>
                     <div><label class="block font-bold mb-1">Frame</label><input type="number" id="ea_frame" class="w-full border p-2 rounded-lg font-bold"></div>
                 </div>
@@ -567,8 +688,7 @@
 
     <datalist id="base_designs_list"></datalist>
     <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-full shadow-xl opacity-0 z-[200] text-xs font-bold"><span id="toastMsg">Saved!</span></div>
-
-    <script>
+<script>
         // ====== 3-LANGUAGE ENGINE (ENGLISH / HINDI / GUJARATI) ======
         let currentLang = localStorage.getItem('karkhana_lang') || 'en';
         let isTranslatingDom = false, i18nTimer = null;
@@ -586,20 +706,22 @@
             "Display ki photo khinche — approval ke liye clear proof save ho jayega": { en: "Take display photo — saves clear proof for approval", hi: "डिस्प्ले की फोटो खींचें — मंजूरी के लिए साफ प्रूफ सेव होगा", gu: "ડિસ્પ્લેનો ફોટો પાડો — મંજૂરી માટે સ્પષ્ટ પ્રૂફ સેવ થશે" },
             "Apna Naam / ID Chunein *": { en: "Select Your Name / ID *", hi: "अपना नाम / आईडी चुनें *", gu: "તમારું નામ / આઈડી પસંદ કરો *" },
             "Machine No. *": { en: "Machine No. *", hi: "मशीन नं. *", gu: "મશીન નં. *" },
+            "Running Heads": { en: "Running Heads", hi: "चलते हेड", gu: "ચાલતા હેડ" },
             "Machine Type *": { en: "Machine Type *", hi: "मशीन टाइप *", gu: "મશીન ટાઇપ *" },
             "Running Lot No. (Optional)": { en: "Running Lot No. (Optional)", hi: "चलता लॉट नं. (वैकल्पिक)", gu: "ચાલતો લોટ નં. (મરજિયાત)" },
             "Design-Wise Frame & Stitches": { en: "Design-Wise Frame & Stitches", hi: "डिज़ाइन अनुसार फ्रेम और स्टिच", gu: "ડિઝાઇન મુજબ ફ્રેમ અને સ્ટિચ" },
             "+ Add Design": { en: "+ Add Design", hi: "+ डिज़ाइन जोड़ें", gu: "+ ડિઝાઇન ઉમેરો" },
+            "+ Naya Design": { en: "+ New Design", hi: "+ नया डिज़ाइन", gu: "+ નવી ડિઝાઇન" },
             "Total Stitches / Hours *": { en: "Total Stitches / Hours *", hi: "कुल स्टिच / घंटे *", gu: "કુલ સ્ટિચ / કલાક *" },
             "➕ Extra Machine Chalayi Hai? (Optional)": { en: "➕ Operated Extra Machine? (Optional)", hi: "➕ एक्स्ट्रा मशीन चलाई है? (वैकल्पिक)", gu: "➕ એક્સ્ટ્રા મશીન ચલાવ્યું છે? (મરજિયાત)" },
             "🔁 Agli Shift Handover Note (Optional)": { en: "🔁 Next Shift Handover Note (Optional)", hi: "🔁 अगली शिफ्ट हैंडओवर नोट (वैकल्पिक)", gu: "🔁 આગલી શિફ્ટ હેન્ડઓવર નોટ (મરજિયાત)" },
             "Note (Optional)": { en: "Note (Optional)", hi: "नोट (वैकल्पिक)", gu: "નોટ (મરજિયાત)" },
             "Approval Ke Liye Bhejein": { en: "Submit for Approval", hi: "मंजूरी के लिए भेजें", gu: "મંજૂરી માટે મોકલો" },
             "Home": { en: "Home", hi: "होम", gu: "હોમ" },
+            "Lots": { en: "Lots", hi: "लॉट", gu: "લોટ" },
             "Approval": { en: "Approval", hi: "मंजूरी", gu: "મંજૂરી" },
             "M/C Grid": { en: "M/C Grid", hi: "मशीन ग्रिड", gu: "મશીન ગ્રીડ" },
             "Haziri": { en: "Attendance", hi: "हाज़िरी", gu: "હાજરી" },
-            "Repair": { en: "Repair", hi: "रिपेयर", gu: "રિપેર" },
             "Aaj": { en: "Today", hi: "आज", gu: "આજ" },
             "Owner Report": { en: "Owner Report", hi: "ओनर रिपोर्ट", gu: "ઓનર રિપોર્ટ" },
             "☀️🌙 Day + Night (All)": { en: "☀️🌙 Day + Night (All)", hi: "☀️🌙 दिन + रात (सभी)", gu: "☀️🌙 દિવસ + રાત (બધું)" },
@@ -610,22 +732,22 @@
             "Total Stitches": { en: "Total Stitches", hi: "कुल स्टिच", gu: "કુલ સ્ટિચ" },
             "Total Frames": { en: "Total Frames", hi: "कुल फ्रेम", gu: "કુલ ફ્રેમ" },
             "Approvals (Manjuri)": { en: "Approvals", hi: "मंजूरी (Approvals)", gu: "મંજૂરી (Approvals)" },
-            "Worker photo dekhein & 1-click approve": { en: "Check worker photo & 1-click approve", hi: "वर्कर फोटो देखें और 1-क्लिक मंजूर करें", gu: "વર્કર ફોટો જુઓ અને 1-ક્લિક મંજૂર કરો" },
+            "Lot Status & Tracking": { en: "Lot Status & Tracking", hi: "लॉट स्टेटस और ट्रैकिंग", gu: "લોટ સ્ટેટસ અને ટ્રેકિંગ" },
+            "📦 Lot Status & Tracking": { en: "📦 Lot Status & Tracking", hi: "📦 लॉट स्टेटस और ट्रैकिंग", gu: "📦 લોટ સ્ટેટસ અને ટ્રેકિંગ" },
+            "📊 Live Tracker": { en: "📊 Live Tracker", hi: "📊 लाइव ट्रैकर", gu: "📊 લાઇવ ટ્રેકર" },
+            "+ Naya Lot": { en: "+ New Lot", hi: "+ नया लॉट", gu: "+ નવો લોટ" },
+            "Save Lot": { en: "Save Lot", hi: "लॉट सेव करें", gu: "લોટ સેવ કરો" },
+            "Update Lot": { en: "Update Lot", hi: "लॉट अपडेट करें", gu: "લોટ અપડેટ કરો" },
             "Machine Grid": { en: "Machine Grid", hi: "मशीन ग्रिड", gu: "મશીન ગ્રીડ" },
             "🏭 Machine Grid": { en: "🏭 Machine Grid", hi: "🏭 मशीन ग्रिड", gu: "🏭 મશીન ગ્રીડ" },
-            "🟢Done 🔴Baki — Tap for History / Entry": { en: "🟢Done 🔴Pending — Tap for History / Entry", hi: "🟢पूर्ण 🔴बाकी — इतिहास / एंट्री के लिए दबाएं", gu: "🟢પૂર્ણ 🔴બાકી — ઇતિહાસ / એન્ટ્રી માટે દબાવો" },
             "Baki Haziri (1-Tap)": { en: "Pending Attendance (1-Tap)", hi: "बाकी हाज़िरी (1-टैप)", gu: "બાકી હાજરી (1-ટેપ)" },
             "⚠️ Baki Haziri (1-Tap)": { en: "⚠️ Pending Attendance (1-Tap)", hi: "⚠️ बाकी हाज़िरी (1-टैप)", gu: "⚠️ બાકી હાજરી (1-ટેપ)" },
-            "Fixed staff 1-tap & Machine entry": { en: "Fixed staff 1-tap & Machine entry", hi: "फिक्स्ड स्टाफ 1-टैप और मशीन एंट्री", gu: "ફિક્સ્ડ સ્ટાફ 1-ટેપ અને મશીન એન્ટ્રી" },
             "Machine Band Log": { en: "Machine Stop Log", hi: "मशीन बंद लॉग", gu: "મશીન બંધ લોગ" },
             "🔧 Machine Band / Repair Log": { en: "🔧 Machine Stop / Repair Log", hi: "🔧 मशीन बंद / रिपेयर लॉग", gu: "🔧 મશીન બંધ / રિપેર લોગ" },
-            "Belt, Needle, Motor repair likhein": { en: "Log belt, needle, motor repair", hi: "बेल्ट, सुई, मोटर रिपेयर लिखें", gu: "બેલ્ટ, સોય, મોટર રિપેર લખો" },
             "Shift Handover": { en: "Shift Handover", hi: "शिफ्ट हैंडओवर", gu: "શિફ્ટ હેન્ડઓવર" },
             "🔁 Shift Handover Notes": { en: "🔁 Shift Handover Notes", hi: "🔁 शिफ्ट हैंडओवर नोट्स", gu: "🔁 શિફ્ટ હેન્ડઓવર નોટ્સ" },
-            "Agli shift ke liye baki frame & note": { en: "Remaining frames & note for next shift", hi: "अगली शिफ्ट के लिए बाकी फ्रेम और नोट", gu: "આગલી શિફ્ટ માટે બાકી ફ્રેમ અને નોટ" },
             "Aaj Ka Kaam & Notes": { en: "Today's Work & Notes", hi: "आज का काम और नोट्स", gu: "આજનું કામ અને નોટ્સ" },
             "📋 Aaj Ka Kaam & Notes": { en: "📋 Today's Work & Notes", hi: "📋 आज का काम और नोट्स", gu: "📋 આજનું કામ અને નોટ્સ" },
-            "Saved list aur worker search dekhein": { en: "View saved entries & worker search", hi: "सेव की गई लिस्ट और वर्कर खोज देखें", gu: "સેવ કરેલી યાદી અને વર્કર શોધ જુઓ" },
             "🔔 Pending Worker Approvals": { en: "🔔 Pending Worker Approvals", hi: "🔔 बाकी वर्कर मंजूरी", gu: "🔔 બાકી વર્કર મંજૂરી" },
             "+ Worker Entry": { en: "+ Worker Entry", hi: "+ वर्कर एंट्री", gu: "+ વર્કર એન્ટ્રી" },
             "+ Nayi Entry": { en: "+ New Entry", hi: "+ नई एंट्री", gu: "+ નવી એન્ટ્રી" },
@@ -633,7 +755,6 @@
             "Save Handover Note": { en: "Save Handover Note", hi: "हैंडओवर नोट सेव करें", gu: "હેન્ડઓવર નોટ સેવ કરો" },
             "Save Haziri": { en: "Save Attendance", hi: "हाज़िरी सेव करें", gu: "હાજરી સેવ કરો" },
             "✍️ Nayi Haziri / Stitch Entry": { en: "✍️ New Attendance / Stitch Entry", hi: "✍️ नई हाज़िरी / स्टिच एंट्री", gu: "✍️ નવી હાજરી / સ્ટિચ એન્ટ્રી" },
-            "Kal Wala Design Repeat": { en: "Repeat Last Design", hi: "पिछला डिज़ाइन दोहराएं", gu: "છેલ્લી ડિઝાઇન રિપીટ કરો" },
             "✓ Approve": { en: "✓ Approve", hi: "✓ मंजूर", gu: "✓ મંજૂર" },
             "✏️ Edit": { en: "✏️ Edit", hi: "✏️ बदलें", gu: "✏️ ફેરફાર" },
             "✕ Reject": { en: "✕ Reject", hi: "✕ रद्द", gu: "✕ નામંજૂર" },
@@ -654,6 +775,7 @@
             ["Tap karke Entry karein", { en: "Tap to Enter", hi: "एंट्री के लिए दबाएं", gu: "એન્ટ્રી માટે દબાવો" }],
             ["🔴 Baki", { en: "🔴 Pending", hi: "🔴 बाकी", gu: "🔴 બાકી" }],
             ["🟢 Done", { en: "🟢 Done", hi: "🟢 पूर्ण", gu: "🟢 પૂર્ણ" }],
+            ["Modify Lot", { en: "Modify Lot", hi: "लॉट बदलें", gu: "લોટ બદલો" }],
             ["Date *", { en: "Date *", hi: "तारीख *", gu: "તારીખ *" }],
             ["Shift *", { en: "Shift *", hi: "शिफ्ट *", gu: "શિફ્ટ *" }],
             ["Baki", { en: "Pending", hi: "बाकी", gu: "બાકી" }]
@@ -671,16 +793,12 @@
             }
             return out;
         }
-
         function updateLangButtonsUI() {
             document.querySelectorAll('.lang-btn').forEach(btn => {
                 let isAct = btn.dataset.langBtn === currentLang;
-                btn.className = isAct
-                    ? 'lang-btn px-1.5 py-1 rounded bg-amber-400 text-indigo-950'
-                    : 'lang-btn px-1.5 py-1 rounded text-white/80 hover:text-white';
+                btn.className = isAct ? 'lang-btn px-1.5 py-1 rounded bg-amber-400 text-indigo-950' : 'lang-btn px-1.5 py-1 rounded text-white/80 hover:text-white';
             });
         }
-
         function applyAppLanguage(root = document.body) {
             if (!root || isTranslatingDom) return;
             isTranslatingDom = true;
@@ -706,20 +824,14 @@
                     let trPh = translateText(origPh, currentLang);
                     if (inp.placeholder !== trPh) inp.placeholder = trPh;
                 });
-            } finally {
-                isTranslatingDom = false;
-            }
+            } finally { isTranslatingDom = false; }
         }
-
         function setAppLanguage(lang) {
             if (!['en', 'hi', 'gu'].includes(lang)) lang = 'en';
-            currentLang = lang;
-            localStorage.setItem('karkhana_lang', lang);
+            currentLang = lang; localStorage.setItem('karkhana_lang', lang);
             applyAppLanguage(document.body);
-            let lbl = lang === 'hi' ? 'भाषा: हिन्दी' : (lang === 'gu' ? 'ભાષા: ગુજરાતી' : 'Language: English');
-            showToast('🌐 ' + lbl);
+            showToast('🌐 ' + (lang === 'hi' ? 'भाषा: हिन्दी' : (lang === 'gu' ? 'ભાષા: ગુજરાતી' : 'Language: English')));
         }
-
         const i18nObserver = new MutationObserver(() => {
             if (isTranslatingDom) return;
             clearTimeout(i18nTimer);
@@ -749,21 +861,18 @@
 
         // ====== PWA INSTALL BUTTON ======
         window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredPrompt = e;
+            e.preventDefault(); deferredPrompt = e;
             document.getElementById('we_install_btn')?.classList.remove('hidden');
             document.getElementById('hdr_install_btn')?.classList.remove('hidden');
         });
         async function triggerPwaInstall() {
             if (!deferredPrompt) { alert('Chrome ke upar 3 dots (⋮) par tap karke "Install app" chunein.'); return; }
-            deferredPrompt.prompt();
-            await deferredPrompt.userChoice;
-            deferredPrompt = null;
+            deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null;
             document.getElementById('we_install_btn')?.classList.add('hidden');
             document.getElementById('hdr_install_btn')?.classList.add('hidden');
         }
 
-        // ====== AUTH STATE: LOGGED OUT = OUTSIDE WORKER SCREEN | LOGGED IN = MANAGER PANEL ======
+        // ====== AUTH STATE: OUTSIDE WORKER SCREEN BY DEFAULT | CORNER MANAGER LOGIN ======
         auth.onAuthStateChanged((user) => {
             isManagerLoggedIn = !!user;
             startLiveFloorSync();
@@ -788,56 +897,37 @@
             document.getElementById('login_modal').classList.add('active');
             setTimeout(() => document.getElementById('mgr_pass_inp')?.focus(), 100);
         }
-
         async function handleFirebaseLogin(e) {
             e.preventDefault();
             let email = (document.getElementById('mgr_email_inp').value || '').trim();
             let pass = (document.getElementById('mgr_pass_inp').value || '').trim();
             let errEl = document.getElementById('login_err'), btn = document.getElementById('login_btn');
-            errEl.classList.add('hidden');
-            btn.disabled = true; btn.innerText = 'Checking...';
+            errEl.classList.add('hidden'); btn.disabled = true; btn.innerText = 'Checking...';
             try {
                 await auth.signInWithEmailAndPassword(email, pass);
                 document.getElementById('mgr_pass_inp').value = '';
                 showToast('👔 Manager Panel Open!');
             } catch (err) {
                 errEl.innerText = (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found')
-                    ? 'Galat Email ya Password! Firebase Users wala password dalein.'
-                    : ('Login error: ' + err.message);
+                    ? 'Galat Email ya Password! Firebase Users wala password dalein.' : ('Login error: ' + err.message);
                 errEl.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fa-solid fa-user-tie mr-1"></i> ' + translateText('Manager Panel Kholein');
             }
         }
+        function logoutManager() { if (!confirm('Manager Panel se Logout karke Worker Entry screen par jayein?')) return; auth.signOut(); }
 
-        function logoutManager() {
-            if (!confirm('Manager Panel se Logout karke Worker Entry screen par jayein?')) return;
-            auth.signOut();
-        }
-
-        function setSyncBadge(txt) {
-            document.querySelectorAll('.sync-lbl-el').forEach(el => { el.innerText = txt; });
-        }
-
+        function setSyncBadge(txt) { document.querySelectorAll('.sync-lbl-el').forEach(el => { el.innerText = txt; }); }
         function forceReconnectLive() {
-            setSyncBadge('⏳ Sync');
-            db.enableNetwork().catch(() => {});
-            floorDocRef.get({ source: 'server' }).then(() => {
-                setSyncBadge('🟢 Live');
-                showToast('🟢 Firebase Live Connected!');
-            }).catch(() => {
-                setSyncBadge(navigator.onLine ? '⏳ Sync' : '🟡 Offline');
-            });
+            setSyncBadge('⏳ Sync'); db.enableNetwork().catch(() => {});
+            floorDocRef.get({ source: 'server' }).then(() => { setSyncBadge('🟢 Live'); showToast('🟢 Firebase Live Connected!'); }).catch(() => { setSyncBadge(navigator.onLine ? '⏳ Sync' : '🟡 Offline'); });
         }
 
         function startLiveFloorSync() {
             if (unsubscribeFloor) return;
             setSyncBadge(navigator.onLine ? '⏳ Sync' : '🟡 Offline');
-            if (navigator.onLine) {
-                db.enableNetwork().catch(() => {});
-                floorDocRef.get({ source: 'server' }).catch(() => {});
-            }
+            if (navigator.onLine) { db.enableNetwork().catch(() => {}); floorDocRef.get({ source: 'server' }).catch(() => {}); }
             unsubscribeFloor = floorDocRef.onSnapshot({ includeMetadataChanges: true }, (doc) => {
                 let hadNoWorkers = workers.length === 0;
                 if (!doc.exists) {
@@ -863,50 +953,36 @@
                 if (weEmpty) weEmpty.classList.toggle('hidden', workers.length > 0 && machineNumbers.length > 0);
                 if (hadNoWorkers && workers.length > 0) {
                     let firstW = document.getElementById('we_worker')?.value;
-                    if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine');
+                    if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine', 'we_run_heads');
                     checkWorkerDupWarning();
                 }
                 if (isManagerLoggedIn) renderCurrentView();
-            }, (err) => {
+            }, () => {
                 setSyncBadge('🔴 Locked');
-                showToast('Permission error: Step 1 wale Firebase Rules publish karein!');
+                showToast('Permission error: Firestore Rules check karein!');
             });
         }
-
-        window.addEventListener('online', () => {
-            db.enableNetwork().catch(() => {});
-            setSyncBadge('⏳ Sync');
-            floorDocRef.get({ source: 'server' }).catch(() => {});
-        });
+        window.addEventListener('online', () => { db.enableNetwork().catch(() => {}); setSyncBadge('⏳ Sync'); floorDocRef.get({ source: 'server' }).catch(() => {}); });
         window.addEventListener('offline', () => { setSyncBadge('🟡 Offline'); });
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'visible' && navigator.onLine) {
-                db.enableNetwork().catch(() => {});
-                floorDocRef.get({ source: 'server' }).catch(() => {});
-            }
-        });
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && navigator.onLine) { db.enableNetwork().catch(() => {}); floorDocRef.get({ source: 'server' }).catch(() => {}); } });
 
         async function mutateFloorDoc(mutatorFn, successMsg, workerPublicUpdate = false) {
             setSyncBadge('⏳ Save');
             try {
                 await db.runTransaction(async (tx) => {
                     const snap = await tx.get(floorDocRef);
-                    if (!snap.exists && workerPublicUpdate) {
-                        throw new Error('Owner App se pehle ek baar data Firebase par upload karein.');
-                    }
+                    if (!snap.exists && workerPublicUpdate) throw new Error('Owner App se pehle ek baar data Firebase par upload karein.');
                     const data = snap.exists ? snap.data() : {};
                     data.attendance = Array.isArray(data.attendance) ? data.attendance : [];
                     data.pendingEntries = Array.isArray(data.pendingEntries) ? data.pendingEntries : [];
                     data.handoverNotes = Array.isArray(data.handoverNotes) ? data.handoverNotes : [];
                     data.maintenanceLogs = Array.isArray(data.maintenanceLogs) ? data.maintenanceLogs : [];
+                    data.lots = Array.isArray(data.lots) ? data.lots : [];
+                    data.designsPublic = Array.isArray(data.designsPublic) ? data.designsPublic : [];
                     mutatorFn(data);
                     const nowIso = new Date().toISOString();
                     if (workerPublicUpdate) {
-                        tx.update(floorDocRef, {
-                            pendingEntries: data.pendingEntries,
-                            handoverNotes: data.handoverNotes,
-                            updatedAt: nowIso
-                        });
+                        tx.update(floorDocRef, { pendingEntries: data.pendingEntries, handoverNotes: data.handoverNotes, updatedAt: nowIso });
                     } else {
                         data.updatedAt = nowIso;
                         tx.set(floorDocRef, data, { merge: true });
@@ -922,33 +998,42 @@
             }
         }
 
-        // ====== HELPERS ======
+        // ====== HELPERS (HEADS, AREA, LOW-STITCH, WORKER) ======
         function normMc(v) { return String(v || '').trim().toLowerCase(); }
         function getAutoShift() { let h = new Date().getHours(); return (h >= 7 && h < 19) ? 'Day' : 'Night'; }
         function getWorkerCode(w) { return (w && w.code) ? String(w.code) : (w && w.id ? String(w.id) : '-'); }
         function getWorkerLabel(w) { return w ? `[${getWorkerCode(w)}] ${w.name || 'Worker'}` : 'Unknown'; }
         function isWorkerActive(w) { return !!(w && w.isActive !== false && w.isActive !== 'false'); }
-        function getActiveWorkers() {
-            return workers.filter(isWorkerActive).sort((a, b) => getWorkerCode(a).localeCompare(getWorkerCode(b), undefined, { numeric: true, sensitivity: 'base' }));
-        }
+        function getActiveWorkers() { return workers.filter(isWorkerActive).sort((a, b) => getWorkerCode(a).localeCompare(getWorkerCode(b), undefined, { numeric: true, sensitivity: 'base' })); }
         function getWorkerProdMode(w) {
             if (!w) return 'false';
             let c = workerTypes.find(t => t && t.name === w.type);
-            if (!c) {
-                let low = String(w.type || '').toLowerCase();
-                if (low.includes('machine')) return 'true';
-                if (low.includes('alter')) return 'optional';
-                return 'false';
-            }
+            if (!c) { let low = String(w.type || '').toLowerCase(); if (low.includes('machine')) return 'true'; if (low.includes('alter')) return 'optional'; return 'false'; }
             return c.prodMode || (c.hasProduction ? 'true' : 'false');
         }
         function isWorkerMachineType(w) { let m = getWorkerProdMode(w); return m === 'true' || m === 'optional'; }
-        function isAlterMachine(name) {
-            if (!name || name === 'NONE') return false;
-            if (name === 'ALTER') return true;
-            let r = machineRules.find(x => x && x.name === name);
-            return !!(r && r.unitType === 'alter');
+        function isAlterMachine(name) { if (!name || name === 'NONE') return false; if (name === 'ALTER') return true; let r = machineRules.find(x => x && x.name === name); return !!(r && r.unitType === 'alter'); }
+        function getMachineObj(machNo) { return machineNumbers.find(m => m && normMc(m.no) === normMc(machNo)) || null; }
+        function getMachineHeads(machNo) { let m = getMachineObj(machNo); return m && parseFloat(m.heads) > 0 ? parseFloat(m.heads) : 0; }
+        function getMachineArea(machNo) { let m = getMachineObj(machNo); return m && parseFloat(m.area) > 0 ? parseFloat(m.area) : 0; }
+        function toggleHalfHeads(machSelId, headsInpId) {
+            let mNo = document.getElementById(machSelId)?.value, inp = document.getElementById(headsInpId);
+            if (!inp) return;
+            let fullH = getMachineHeads(mNo) || parseFloat(inp.value) || 0;
+            if (!fullH) { showToast('Owner App → Machine No. mein Heads set karein!'); return; }
+            let cur = parseFloat(inp.value) || fullH, halfH = Math.ceil(fullH / 2);
+            if (cur === fullH) { inp.value = halfH; showToast(`½ Alternate Head: ${halfH}H`); }
+            else { inp.value = fullH; showToast(`Full Head: ${fullH}H`); }
         }
+        function isLowStitchEntry(machineName, qty, status) {
+            if (!qty || status === 'Absent' || !machineName || machineName === 'NONE' || isAlterMachine(machineName)) return false;
+            let r = machineRules.find(x => x && x.name === machineName);
+            let lim = r && parseFloat(r.lowAlert) > 0 ? parseFloat(r.lowAlert) : 0;
+            if (lim <= 0) return false;
+            return qty < (status === 'Half' ? lim / 2 : lim);
+        }
+        function getBaseDesignCode(code) { if (!code || code === '-') return ''; let idx = String(code).indexOf('-'); return idx > 0 ? String(code).substring(0, idx).trim() : String(code).trim(); }
+        function buildDesignNumber(base, partName) { let lot = String(base || '').trim(), part = String(partName || '').trim().replace(/^-+/, ''); if (!lot) return part || '-'; if (!part || part.toLowerCase() === 'plain') return lot; return `${lot}-${part}`; }
 
         function getMachineDayEntries(machNo, dStr, sh) {
             let target = normMc(machNo), list = [];
@@ -957,8 +1042,8 @@
                 if (sh !== 'ALL' && (a.shift || 'Day') !== sh) return;
                 let mainHit = a.machine && a.machine !== 'NONE' && normMc(a.machineNo) === target;
                 let extraHit = a.hasExtraMachine && a.extraMachine && a.extraMachine !== 'NONE' && normMc(a.extraMachineNo) === target;
-                if (mainHit) list.push({ att: a, isExtra: String(a.id || '').includes('_EX2_'), machineType: a.machine, design: a.design || '-', qty: a.qty || 0, frame: a.frame || 0, isAlter: isAlterMachine(a.machine) });
-                if (extraHit) list.push({ att: a, isExtra: true, machineType: a.extraMachine, design: a.extraDesign || '-', qty: a.extraQty || 0, frame: a.extraFrame || 0, isAlter: isAlterMachine(a.extraMachine) });
+                if (mainHit) list.push({ att: a, isExtra: String(a.id || '').includes('_EX2_'), machineType: a.machine, design: a.design || '-', qty: a.qty || 0, frame: a.frame || 0, isAlter: isAlterMachine(a.machine), runHeads: a.runningHeads || getMachineHeads(machNo) });
+                if (extraHit) list.push({ att: a, isExtra: true, machineType: a.extraMachine, design: a.extraDesign || '-', qty: a.extraQty || 0, frame: a.extraFrame || 0, isAlter: isAlterMachine(a.extraMachine), runHeads: a.extraRunningHeads || getMachineHeads(machNo) });
             });
             return list;
         }
@@ -974,6 +1059,15 @@
             renderCurrentView();
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
+        function openLotSubTab(subId) {
+            ['ml_track', 'ml_form'].forEach(id => document.getElementById(id)?.classList.toggle('active', id === subId));
+            ['ml_track', 'ml_form'].forEach(id => {
+                let b = document.getElementById('stab_' + id);
+                if (b) { b.className = id === subId ? 'bg-purple-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold' : 'bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold'; }
+            });
+            if (subId === 'ml_track') renderLotDashboard();
+            if (subId === 'ml_form') { if (document.getElementById('lot_parts_container')?.children.length === 0) applyLotPartsPreset(); updateLotCalcPreview(); }
+        }
         function closeModal(id) { document.getElementById(id)?.classList.remove('active'); }
         function openPhotoZoom(src) { if (!src) return; document.getElementById('photoModalImg').src = src; document.getElementById('photoModal').classList.add('active'); }
         function getWorkDate() { return document.getElementById('work_date').value || new Date().toISOString().slice(0, 10); }
@@ -982,12 +1076,18 @@
         function setWorkToday() { document.getElementById('work_date').valueAsDate = new Date(); document.getElementById('work_shift').value = 'ALL'; renderCurrentView(); }
 
         // ====== SELECTORS, VOICE & CHIPS ======
-        function getMachNoOpts() { return machineNumbers.length ? machineNumbers.map(m => `<option value="${m.no}">${m.no}${m.defaultType ? ' (' + m.defaultType + ')' : ''}</option>`).join('') : '<option value="-">-- Loading --</option>'; }
+        function getMachNoOpts() {
+            return machineNumbers.length ? machineNumbers.map(m => {
+                let meta = [m.heads ? `${m.heads}H` : '', m.area ? `${m.area}mm` : '', m.defaultType || ''].filter(Boolean).join('•');
+                return `<option value="${m.no}">${m.no}${meta ? ' (' + meta + ')' : ''}</option>`;
+            }).join('') : '<option value="-">-- Loading --</option>';
+        }
         function getMachTypeOpts() { return machineRules.length ? machineRules.map(m => `<option value="${m.name}">${m.unitType === 'alter' ? '⏱️ ' : ''}${m.name}</option>`).join('') : '<option value="NONE">-- Loading --</option>'; }
-        function autoSelectMachineType(noId, typeId) {
-            let noEl = document.getElementById(noId), tyEl = document.getElementById(typeId); if (!noEl || !tyEl) return;
+        function autoSelectMachineType(noId, typeId, headsId = null) {
+            let noEl = document.getElementById(noId), tyEl = document.getElementById(typeId); if (!noEl) return;
             let mn = machineNumbers.find(m => m && m.no === noEl.value);
-            if (mn && mn.defaultType && Array.from(tyEl.options).some(o => o.value === mn.defaultType)) tyEl.value = mn.defaultType;
+            if (tyEl && mn && mn.defaultType && Array.from(tyEl.options).some(o => o.value === mn.defaultType)) tyEl.value = mn.defaultType;
+            if (headsId) { let hEl = document.getElementById(headsId); if (hEl) hEl.value = (mn && parseFloat(mn.heads) > 0) ? mn.heads : ''; }
         }
         function getWorkerDefaultMachine(wId) {
             let w = workers.find(x => x && x.id === wId);
@@ -995,20 +1095,19 @@
             let last = attendance.filter(a => a && a.workerId === wId && a.machineNo && a.machineNo !== '-').sort((a, b) => new Date(b.date) - new Date(a.date))[0];
             return last ? { machineNo: last.machineNo, machine: last.machine || '' } : null;
         }
-        function applyWorkerDefaultMachine(wId, noId, typeId) {
+        function applyWorkerDefaultMachine(wId, noId, typeId, headsId = null) {
             let def = getWorkerDefaultMachine(wId); if (!def) return;
             let n = document.getElementById(noId), t = document.getElementById(typeId);
-            if (n && def.machineNo && Array.from(n.options).some(o => o.value === def.machineNo)) { n.value = def.machineNo; autoSelectMachineType(noId, typeId); }
+            if (n && def.machineNo && Array.from(n.options).some(o => o.value === def.machineNo)) { n.value = def.machineNo; autoSelectMachineType(noId, typeId, headsId); }
             if (t && def.machine && Array.from(t.options).some(o => o.value === def.machine)) t.value = def.machine;
         }
         function filterWeWorkerSelect(q) {
             let query = (q || '').trim().toLowerCase(), actW = getActiveWorkers();
             let mw = actW.filter(w => isWorkerMachineType(w)), useList = mw.length ? mw : actW;
             let filtered = useList.filter(w => !query || (w.name || '').toLowerCase().includes(query) || getWorkerCode(w).toLowerCase().includes(query));
-            let sel = document.getElementById('we_worker');
-            if (!sel) return;
+            let sel = document.getElementById('we_worker'); if (!sel) return;
             sel.innerHTML = filtered.length ? filtered.map(w => `<option value="${w.id}">${getWorkerLabel(w)}</option>`).join('') : '<option value="">No Match</option>';
-            if (sel.value) { applyWorkerDefaultMachine(sel.value, 'we_machno', 'we_machine'); checkWorkerDupWarning(); }
+            if (sel.value) { applyWorkerDefaultMachine(sel.value, 'we_machno', 'we_machine', 'we_run_heads'); checkWorkerDupWarning(); }
         }
         function refreshSelectors() {
             let actW = getActiveWorkers();
@@ -1019,7 +1118,7 @@
             ['mt_machno', 'ho_machno', 'qe_machno', 'ea_machno', 'we_machno', 'we_ex_machno'].forEach(id => { let el = document.getElementById(id); if (el) { let prev = el.value; el.innerHTML = mnHtml; if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev; } });
             ['qe_machine', 'ea_machine', 'we_machine', 'we_ex_machine'].forEach(id => { let el = document.getElementById(id); if (el) { let prev = el.value; el.innerHTML = mtHtml; if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev; } });
 
-            let lotHtml = '<option value="">-- Lot (Optional) --</option>' + lots.filter(l => l && l.status !== 'Completed').map(l => `<option value="${l.lotNo}">${l.lotNo} (${l.designNo})</option>`).join('');
+            let lotHtml = '<option value="">-- Lot (Optional) --</option>' + lots.filter(l => l && l.status !== 'Completed').map(l => `<option value="${l.lotNo}">${l.lotNo} (${l.designNo} • ${l.totalPieces||50}pc)</option>`).join('');
             ['qe_lot', 'we_lot_sel'].forEach(id => { let el = document.getElementById(id); if (el) { let prev = el.value; el.innerHTML = lotHtml; if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev; } });
 
             let dl = document.getElementById('base_designs_list');
@@ -1037,9 +1136,7 @@
         function startVoice(inputId) {
             let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
             if (!SR) { showToast('Is browser mein Mic support nahi hai.'); return; }
-            let rec = new SR();
-            rec.lang = currentLang === 'gu' ? 'gu-IN' : (currentLang === 'en' ? 'en-IN' : 'hi-IN');
-            rec.interimResults = false;
+            let rec = new SR(); rec.lang = currentLang === 'gu' ? 'gu-IN' : (currentLang === 'en' ? 'en-IN' : 'hi-IN'); rec.interimResults = false;
             showToast('🎤 Boliye...');
             rec.onresult = ev => { appendChip(inputId, ev.results[0][0].transcript); showToast('✅ Likh diya!'); };
             rec.onerror = () => showToast('Mic sun nahi paya, dobara try karein.');
@@ -1049,17 +1146,249 @@
             let q = parseFloat(document.getElementById(qtyId)?.value) || 0, m = document.getElementById(machId)?.value || '', wEl = document.getElementById(warnId);
             if (!wEl) return;
             if (!q || isAlterMachine(m)) { wEl.classList.add('hidden'); return; }
-            if (q < 50000 || q > 600000) {
-                wEl.innerText = `⚠️ Alert: ${q.toLocaleString('en-IN')} stitches aam range (50k - 6L) se bahar lag rahe hain! Zero check kar lein.`;
-                wEl.classList.remove('hidden');
-            } else wEl.classList.add('hidden');
+            if (q < 50000 || q > 600000) { wEl.innerText = `⚠️ Alert: ${q.toLocaleString('en-IN')} stitches check kar lein!`; wEl.classList.remove('hidden'); }
+            else wEl.classList.add('hidden');
+        }
+
+        // ====== QUICK ADD DESIGN MODAL ======
+        function openQuickDesignModal(source = 'qe') {
+            document.getElementById('qd_source').value = source;
+            let prefill = '';
+            if (source === 'qe') prefill = getBaseDesignCode(document.getElementById('qe_design')?.value || '');
+            else if (source === 'ea') prefill = getBaseDesignCode(document.getElementById('ea_design')?.value || '');
+            else if (source === 'lot') prefill = (document.getElementById('lot_design')?.value || '').trim();
+            document.getElementById('qd_code').value = prefill;
+            document.getElementById('qd_mode').value = 'parts';
+            onQdModeChange();
+            document.getElementById('quickDesignModal').classList.add('active');
+            setTimeout(() => document.getElementById('qd_code')?.focus(), 80);
+        }
+        function onQdModeChange() {
+            let mode = document.getElementById('qd_mode').value, cont = document.getElementById('qd_parts_container');
+            cont.innerHTML = '';
+            if (mode === 'allover') addQdPartRow('ALL OVER', '');
+            else ['C', 'P', 'K', 'B'].forEach(p => addQdPartRow(p, ''));
+            updateQdPreview();
+        }
+        function addQdPartRow(pVal = '', stVal = '') {
+            let row = document.createElement('div');
+            row.className = 'qd-part-row grid grid-cols-12 gap-1.5 items-center';
+            row.innerHTML = `<input type="text" value="${pVal}" placeholder="Part (C/P/K/B)" oninput="updateQdPreview()" class="qdp-name col-span-5 border p-1.5 rounded bg-white font-bold"><input type="number" value="${stVal}" placeholder="Stitches (Opt)" class="qdp-st col-span-6 border p-1.5 rounded bg-white font-bold"><button type="button" onclick="this.closest('.qd-part-row').remove(); updateQdPreview();" class="col-span-1 text-red-500 font-bold">&times;</button>`;
+            document.getElementById('qd_parts_container').appendChild(row);
+            updateQdPreview();
+        }
+        function updateQdPreview() {
+            let base = (document.getElementById('qd_code')?.value || '').trim() || 'DES', codes = [];
+            document.querySelectorAll('#qd_parts_container .qd-part-row').forEach(r => { let p = (r.querySelector('.qdp-name')?.value || '').trim(); codes.push(buildDesignNumber(base, p || 'PLAIN')); });
+            let el = document.getElementById('qd_preview'); if (el) el.innerText = 'Banega: ' + (codes.length ? codes.join(', ') : '-');
+        }
+        async function saveQuickDesign(e) {
+            e.preventDefault();
+            let baseCode = (document.getElementById('qd_code').value || '').trim(); if (!baseCode) return;
+            let mode = document.getElementById('qd_mode').value, src = document.getElementById('qd_source').value, rows = [];
+            document.querySelectorAll('#qd_parts_container .qd-part-row').forEach(r => {
+                let pName = (r.querySelector('.qdp-name').value || '').trim().replace(/^-+/, '');
+                if (mode === 'allover' && !pName) pName = 'ALL OVER';
+                let st = parseFloat(r.querySelector('.qdp-st').value) || 0;
+                if (pName || st > 0) rows.push({ pName: pName || 'Plain', st });
+            });
+            if (!rows.length) rows.push({ pName: mode === 'allover' ? 'ALL OVER' : 'Plain', st: 0 });
+            let ts = Date.now(), firstCode = buildDesignNumber(baseCode, rows[0].pName);
+
+            let ok = await mutateFloorDoc(data => {
+                rows.forEach((r, i) => {
+                    let fullCode = buildDesignNumber(baseCode, r.pName);
+                    let exIdx = data.designsPublic.findIndex(d => d && d.code.toLowerCase() === fullCode.toLowerCase());
+                    if (exIdx >= 0) { if (r.st > 0) data.designsPublic[exIdx].stitches = r.st; }
+                    else data.designsPublic.push({ id: `D_MGR_${ts}_${i}`, code: fullCode, subPart: r.pName, stitches: r.st, lotMode: mode });
+                });
+            }, `✅ Design ${baseCode} Saved!`);
+            if (ok) {
+                closeModal('quickDesignModal');
+                if (src === 'qe' && document.getElementById('qe_design')) document.getElementById('qe_design').value = firstCode;
+                else if (src === 'ea' && document.getElementById('ea_design')) document.getElementById('ea_design').value = firstCode;
+                else if (src === 'lot' && document.getElementById('lot_design')) { document.getElementById('lot_design').value = baseCode; updateLotCalcPreview(); }
+            }
+        }
+
+        // ====== MANAGER LIVE LOT DASHBOARD (PIECE x HEAD + MACHINE DAYS + AREA FIT + MODIFY) ======
+        function getLotPartsArray(lot) {
+            if (Array.isArray(lot?.partSpecs) && lot.partSpecs.length) return lot.partSpecs;
+            return (lot?.parts || 'C, P, K, B').split(',').map(s => s.trim()).filter(Boolean).map(p => ({ part: p, headsPerPiece: 1, areaMm: 0 }));
+        }
+        function onLotMasterModeChange() {
+            let m = document.getElementById('lot_mode')?.value || 'parts';
+            if (m === 'allover') resetLotPartRows([{ part: 'ALL OVER', headsPerPiece: 1, areaMm: 0 }]);
+            else applyLotPartsPreset();
+        }
+        function applyLotPartsPreset() {
+            if (document.getElementById('lot_mode')) document.getElementById('lot_mode').value = 'parts';
+            resetLotPartRows([{ part: 'C', headsPerPiece: 1, areaMm: 0 }, { part: 'P', headsPerPiece: 5, areaMm: 0 }, { part: 'K', headsPerPiece: 11, areaMm: 0 }, { part: 'B', headsPerPiece: 2.5, areaMm: 0 }]);
+        }
+        function addLotPartRow(part = '', hpp = '', area = '') {
+            let cont = document.getElementById('lot_parts_container'); if (!cont) return;
+            let row = document.createElement('div');
+            row.className = 'lot-part-row grid grid-cols-12 gap-1.5 items-center';
+            row.innerHTML = `<input type="text" value="${part}" placeholder="C/P/K/B" oninput="updateLotCalcPreview()" class="lp-name col-span-3 border p-1.5 rounded bg-white font-black"><input type="number" step="any" min="0.1" value="${hpp}" placeholder="Hd/Pc" oninput="updateLotCalcPreview()" class="lp-hpp col-span-3 border border-purple-300 p-1.5 rounded bg-white font-black text-purple-900"><input type="number" min="0" value="${area || ''}" placeholder="mm" oninput="updateLotCalcPreview()" class="lp-area col-span-3 border p-1.5 rounded bg-white font-bold"><div class="lp-target no-i18n col-span-2 text-right font-black text-indigo-800">0H</div><button type="button" onclick="this.closest('.lot-part-row').remove(); updateLotCalcPreview();" class="col-span-1 text-red-500 font-bold">&times;</button>`;
+            cont.appendChild(row);
+            updateLotCalcPreview();
+        }
+        function resetLotPartRows(items = []) {
+            let cont = document.getElementById('lot_parts_container'); if (!cont) return;
+            cont.innerHTML = '';
+            if (items.length) items.forEach(it => addLotPartRow(it.part, it.headsPerPiece, it.areaMm));
+            else applyLotPartsPreset();
+        }
+        function readLotPartRows() {
+            let arr = [];
+            document.querySelectorAll('#lot_parts_container .lot-part-row').forEach(r => {
+                let part = (r.querySelector('.lp-name')?.value || '').trim().replace(/^-+/, ''), hpp = parseFloat(r.querySelector('.lp-hpp')?.value) || 0, areaMm = parseFloat(r.querySelector('.lp-area')?.value) || 0;
+                if (part && hpp > 0) arr.push({ part, headsPerPiece: hpp, areaMm });
+            });
+            return arr;
+        }
+        function updateLotCalcPreview() {
+            let pcs = (parseFloat(document.getElementById('lot_pieces')?.value) || 0) + (parseFloat(document.getElementById('lot_buffer')?.value) || 0), totalH = 0;
+            document.querySelectorAll('#lot_parts_container .lot-part-row').forEach(r => {
+                let th = pcs * (parseFloat(r.querySelector('.lp-hpp')?.value) || 0); totalH += th;
+                let tEl = r.querySelector('.lp-target'); if (tEl) tEl.innerText = th ? (Math.round(th * 10) / 10) + 'H' : '-';
+            });
+            let pv = document.getElementById('lot_calc_preview');
+            if (pv) pv.innerHTML = `Total: <span class="text-purple-700">${pcs} Pcs</span> • Total Head Kaam: <span class="text-indigo-800">${Math.round(totalH * 10) / 10} Heads</span>`;
+        }
+        async function saveLot(e) {
+            e.preventDefault();
+            let id = document.getElementById('lot_edit_id').value, lotNo = (document.getElementById('lot_no').value || '').trim(), party = (document.getElementById('lot_party').value || '').trim(), designNo = (document.getElementById('lot_design').value || '').trim(), mode = document.getElementById('lot_mode').value;
+            let totalPieces = parseFloat(document.getElementById('lot_pieces').value) || 0, bufferPieces = parseFloat(document.getElementById('lot_buffer').value) || 0;
+            let startDate = document.getElementById('lot_start_date').value || new Date().toISOString().slice(0, 10), dueDate = document.getElementById('lot_due_date').value || '', status = document.getElementById('lot_status').value || 'Running', notes = (document.getElementById('lot_notes').value || '').trim();
+            let partSpecs = readLotPartRows();
+            if (!lotNo || !designNo || totalPieces <= 0 || !partSpecs.length) { alert('Lot No., Design, Pieces aur Parts sahi dalein!'); return; }
+            let obj = { id: id || 'LOT_' + Date.now(), lotNo, party, designNo, mode, totalPieces, bufferPieces, partSpecs, parts: partSpecs.map(p => p.part).join(', '), startDate, dueDate, status, completedDate: status === 'Completed' ? new Date().toISOString().slice(0, 10) : '', notes };
+            let ok = await mutateFloorDoc(data => {
+                if (id) data.lots = data.lots.map(l => l && l.id === id ? obj : l);
+                else data.lots.unshift(obj);
+            }, `✅ Lot ${lotNo} Saved!`);
+            if (ok) { cancelEditLot(); openLotSubTab('ml_track'); }
+        }
+        function editLot(id) {
+            let l = lots.find(x => x && x.id === id); if (!l) return;
+            openLotSubTab('ml_form');
+            document.getElementById('lot_edit_id').value = l.id; document.getElementById('lot_no').value = l.lotNo || ''; document.getElementById('lot_party').value = l.party || ''; document.getElementById('lot_design').value = l.designNo || '';
+            document.getElementById('lot_mode').value = l.mode || 'parts'; document.getElementById('lot_pieces').value = l.totalPieces || 50; document.getElementById('lot_buffer').value = l.bufferPieces || 0;
+            document.getElementById('lot_start_date').value = l.startDate || ''; document.getElementById('lot_due_date').value = l.dueDate || ''; document.getElementById('lot_status').value = l.status || 'Running'; document.getElementById('lot_notes').value = l.notes || '';
+            resetLotPartRows(getLotPartsArray(l));
+            document.getElementById('lot_form_title').innerText = `✏️ Modify Lot: ${l.lotNo}`;
+            document.getElementById('lot_btn_save').innerText = translateText('Update Lot');
+            document.getElementById('lot_btn_cancel').classList.remove('hidden');
+        }
+        function cancelEditLot() {
+            document.getElementById('lot_edit_id').value = ''; document.getElementById('lot_form')?.reset();
+            if (document.getElementById('lot_pieces')) document.getElementById('lot_pieces').value = 50;
+            if (document.getElementById('lot_buffer')) document.getElementById('lot_buffer').value = 0;
+            if (document.getElementById('lot_start_date')) document.getElementById('lot_start_date').valueAsDate = new Date();
+            applyLotPartsPreset();
+            if (document.getElementById('lot_form_title')) document.getElementById('lot_form_title').innerText = '➕ Naya / Edit Lot';
+            if (document.getElementById('lot_btn_save')) document.getElementById('lot_btn_save').innerText = translateText('Save Lot');
+            document.getElementById('lot_btn_cancel')?.classList.add('hidden');
+        }
+        function quickCompleteLot(id) {
+            mutateFloorDoc(data => {
+                data.lots = data.lots.map(l => {
+                    if (!l || l.id !== id) return l;
+                    let ns = l.status === 'Completed' ? 'Running' : 'Completed';
+                    return { ...l, status: ns, completedDate: ns === 'Completed' ? new Date().toISOString().slice(0, 10) : '' };
+                });
+            }, '✅ Lot Status Updated!');
+        }
+
+        function calculateLotAnalytics(lot) {
+            let targetPcs = (parseFloat(lot.totalPieces) || 50) + (parseFloat(lot.bufferPieces) || 0), specs = getLotPartsArray(lot);
+            let desBase = String(lot.designNo || '').trim().toLowerCase(), lotNoLow = String(lot.lotNo || '').trim().toLowerCase();
+            let partStats = specs.map(sp => ({ ...sp, fullCode: buildDesignNumber(lot.designNo, sp.part), targetPcs, targetHeads: targetPcs * (parseFloat(sp.headsPerPiece) || 1), doneHeads: 0, doneFrames: 0, doneStitches: 0 }));
+            let machineMap = {}, workDates = new Set(), firstDate = '', lastDate = '', totStitches = 0, totFrames = 0;
+
+            const processHit = (a, designCode, qty, frame, machNo, runHeadsOverride) => {
+                if (!designCode || designCode === '-') return;
+                let matchByLot = a.lotNo && String(a.lotNo).trim().toLowerCase() === lotNoLow;
+                let matchByDes = !a.lotNo && getBaseDesignCode(designCode).toLowerCase() === desBase;
+                if (!matchByLot && !matchByDes) return;
+                let usedHeads = parseFloat(runHeadsOverride) || getMachineHeads(machNo) || 1, fr = parseFloat(frame) || 0, st = parseFloat(qty) || 0, earnedH = fr * usedHeads;
+                let dLow = String(designCode).trim().toLowerCase();
+                let sp = partStats.find(s => s.fullCode.toLowerCase() === dLow) || partStats.find(s => dLow.endsWith('-' + s.part.toLowerCase())) || (partStats.length === 1 ? partStats[0] : null);
+                if (sp) { sp.doneHeads += earnedH; sp.doneFrames += fr; sp.doneStitches += st; }
+                totStitches += st; totFrames += fr;
+                if (a.date) { workDates.add(a.date); if (!firstDate || a.date < firstDate) firstDate = a.date; if (!lastDate || a.date > lastDate) lastDate = a.date; }
+                let mk = machNo || 'Unassigned';
+                if (!machineMap[mk]) machineMap[mk] = { no: mk, dates: new Set(), shifts: 0, frames: 0, heads: 0 };
+                if (a.date) machineMap[mk].dates.add(a.date);
+                machineMap[mk].shifts += 1; machineMap[mk].frames += fr; machineMap[mk].heads += earnedH;
+            };
+            attendance.forEach(a => {
+                if (!a || a.status === 'Absent') return;
+                let items = (Array.isArray(a.designItems) && a.designItems.length) ? a.designItems : [{ design: a.design, qty: a.qty, frame: a.frame }];
+                items.forEach(it => processHit(a, it.design, it.qty, it.frame, a.machineNo, a.runningHeads));
+                if (a.hasExtraMachine && a.extraDesign && a.extraDesign !== '-') processHit(a, a.extraDesign, a.extraQty, a.extraFrame, a.extraMachineNo, a.extraRunningHeads);
+            });
+
+            let totTargetH = 0, totDoneH = 0, nearParts = [], overParts = [];
+            partStats.forEach(p => {
+                p.donePcs = p.headsPerPiece > 0 ? (p.doneHeads / p.headsPerPiece) : 0;
+                p.remPcs = Math.max(0, p.targetPcs - p.donePcs); p.remHeads = Math.max(0, p.targetHeads - p.doneHeads);
+                p.pct = p.targetHeads > 0 ? Math.min(100, Math.round((p.doneHeads / p.targetHeads) * 100)) : 0;
+                totTargetH += p.targetHeads; totDoneH += Math.min(p.targetHeads, p.doneHeads);
+                if (p.doneHeads >= p.targetHeads && p.targetHeads > 0) overParts.push(p.part);
+                else if (p.pct >= 90) nearParts.push(p.part);
+            });
+            let overallPct = totTargetH > 0 ? Math.min(100, Math.round((totDoneH / totTargetH) * 100)) : 0;
+            let startRef = lot.startDate || firstDate, endRef = lot.status === 'Completed' ? (lot.completedDate || lastDate || new Date().toISOString().slice(0, 10)) : (lastDate || new Date().toISOString().slice(0, 10));
+            let calendarDays = (startRef && endRef) ? Math.max(1, Math.round((new Date(endRef + 'T00:00:00') - new Date(startRef + 'T00:00:00')) / 86400000) + 1) : 0;
+            let activeWorkDays = workDates.size, todayStr = new Date().toISOString().slice(0, 10);
+            let isLate = lot.status !== 'Completed' && lot.dueDate && lot.dueDate < todayStr;
+            let machineList = Object.values(machineMap).map(m => ({ ...m, daysCount: m.dates.size })).sort((a, b) => b.daysCount - a.daysCount);
+            let maxArea = Math.max(0, ...partStats.map(p => parseFloat(p.areaMm) || 0)), fitFull = [], fitAlt = [];
+            if (maxArea > 0) machineNumbers.forEach(mn => { let ma = parseFloat(mn.area) || 0, mh = parseFloat(mn.heads) || 0; if (ma <= 0) return; if (ma >= maxArea) fitFull.push(`${mn.no}(${mh}H)`); else if (ma * 2 >= maxArea) fitAlt.push(`${mn.no}(${Math.ceil(mh / 2)}H Alt)`); });
+            return { targetPcs, partStats, overallPct, nearParts, overParts, calendarDays, activeWorkDays, isLate, totFrames, totStitches, machineList, maxArea, fitFull, fitAlt };
+        }
+
+        function renderLotDashboard() {
+            let box = document.getElementById('lot_dash_list'); if (!box) return;
+            let q = (document.getElementById('lot_dash_search')?.value || '').trim().toLowerCase(), stF = document.getElementById('lot_dash_status')?.value || 'ALL';
+            let filtered = lots.filter(l => l && (stF === 'ALL' || (l.status || 'Running') === stF) && (!q || l.lotNo.toLowerCase().includes(q) || (l.designNo || '').toLowerCase().includes(q) || (l.party || '').toLowerCase().includes(q)));
+            if (!filtered.length) { box.innerHTML = '<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-400 border">Koi Lot nahi mila.</div>'; return; }
+            box.innerHTML = filtered.map(l => {
+                let st = calculateLotAnalytics(l);
+                let alertBox = '';
+                if (st.isLate) alertBox += `<div class="bg-red-100 text-red-800 px-2.5 py-1 rounded-lg text-[11px] font-black">⏰ LATE! Due: ${l.dueDate}</div>`;
+                if (l.status !== 'Completed' && (st.overParts.length || st.nearParts.length)) alertBox += `<div class="bg-amber-100 text-amber-950 px-2.5 py-1 rounded-lg text-[11px] font-black">⚠️ Target Alert: ${st.overParts.length ? `100% [${st.overParts.join(',')}] ` : ''}${st.nearParts.length ? `90%+ [${st.nearParts.join(',')}]` : ''}</div>`;
+                let pRows = st.partStats.map(p => `<tr class="border-b"><td class="no-i18n p-1.5 font-black text-indigo-950">${p.fullCode}</td><td class="no-i18n p-1.5 text-center">${p.headsPerPiece}H</td><td class="no-i18n p-1.5 text-right font-black text-emerald-700">${p.donePcs.toFixed(1)}/${p.targetPcs}</td><td class="no-i18n p-1.5 text-right font-bold ${p.remPcs<=0?'text-emerald-600':'text-rose-700'}">${p.remPcs.toFixed(1)} pc</td><td class="no-i18n p-1.5 text-right font-black">${p.pct}%</td></tr>`).join('');
+                let mcTags = st.machineList.length ? st.machineList.map(m => `<span class="no-i18n bg-teal-50 border border-teal-300 text-teal-900 px-2 py-0.5 rounded text-[10px] font-bold">🏭 ${m.no}: ${m.daysCount}d (${m.frames}f)</span>`).join(' ') : '<span class="text-[11px] text-slate-400">No entries yet</span>';
+                let areaLine = st.maxArea > 0 ? `<div class="no-i18n text-[10px] bg-sky-50 border border-sky-200 p-2 rounded-lg text-sky-950"><b>📐 Fit (${st.maxArea}mm):</b> ${st.fitFull.length ? 'Full: ' + st.fitFull.join(', ') : ''} ${st.fitAlt.length ? '| ½ Alt: ' + st.fitAlt.join(', ') : ''}</div>` : '';
+                return `<div class="bg-white rounded-2xl shadow-sm border-2 ${l.status==='Completed'?'border-emerald-300':'border-purple-200'} p-3.5 space-y-2.5 text-xs">
+                    <div class="flex flex-wrap justify-between items-start gap-2">
+                        <div class="no-i18n">
+                            <span class="bg-purple-700 text-white px-2 py-0.5 rounded font-black">${l.lotNo}</span>
+                            <b class="text-sm text-slate-900 ml-1">Des: ${l.designNo}</b>
+                            ${l.party ? `<span class="text-slate-500 ml-1">(${l.party})</span>` : ''}
+                            <div class="text-[11px] text-slate-500 mt-1">⏱️ ${st.calendarDays}d (${st.activeWorkDays} work days) • <b>${st.overallPct}%</b></div>
+                        </div>
+                        <div class="flex gap-1">
+                            <button type="button" onclick="editLot('${l.id}')" class="bg-indigo-100 text-indigo-900 px-2.5 py-1 rounded-lg font-bold">✏️ Modify Lot</button>
+                            <button type="button" onclick="quickCompleteLot('${l.id}')" class="bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-bold">${l.status==='Completed'?'↺':'✓'}</button>
+                        </div>
+                    </div>
+                    ${alertBox}
+                    <div class="w-full bg-slate-200 rounded-full h-2"><div class="${st.overallPct>=100?'bg-emerald-600':'bg-purple-600'} h-2 rounded-full" style="width:${st.overallPct}%"></div></div>
+                    <div class="overflow-x-auto border rounded-xl"><table class="w-full text-left text-[11px] border-collapse"><thead class="bg-purple-50"><tr><th class="p-1.5">Part</th><th class="p-1.5 text-center">Hd/Pc</th><th class="p-1.5 text-right">Done/Tgt</th><th class="p-1.5 text-right">Baki</th><th class="p-1.5 text-right">%</th></tr></thead><tbody>${pRows}</tbody></table></div>
+                    <div class="flex flex-wrap gap-1">${mcTags}</div>
+                    ${areaLine}
+                </div>`;
+            }).join('');
         }
 
         // ====== RENDER ALL MANAGER VIEWS ======
         function renderCurrentView() {
             let dStr = getWorkDate(), sh = getWorkShift();
-            let shLabel = sh === 'ALL' ? 'Day + Night' : (sh + ' Shift');
-            document.getElementById('hdr_date_shift').innerText = `${dStr} • ${shLabel}`;
+            document.getElementById('hdr_date_shift').innerText = `${dStr} • ${sh === 'ALL' ? 'Day + Night' : (sh + ' Shift')}`;
             document.getElementById('home_shift_pill').innerText = sh === 'ALL' ? '☀️🌙 All Shifts' : (sh === 'Night' ? '🌙 Night Shift' : '☀️ Day Shift');
 
             let actW = getActiveWorkers();
@@ -1079,22 +1408,33 @@
             document.getElementById('kpi_stitches').innerText = totSt >= 100000 ? (totSt / 100000).toFixed(2) + 'L' : totSt.toLocaleString('en-IN');
             document.getElementById('kpi_frames').innerText = totFr;
 
+            // Live Alerts Strip on Manager Home
+            let strip = document.getElementById('mgr_alerts_strip');
+            if (strip) {
+                let alerts = [];
+                let lowList = dayAtt.filter(a => isLowStitchEntry(a.machine, a.qty, a.status));
+                if (lowList.length) alerts.push(`<div onclick="openView('v_today')" class="cursor-pointer bg-rose-50 border-2 border-rose-300 text-rose-900 px-3 py-2 rounded-xl text-xs font-bold">⚠️ Low-Stitch (${dStr}): <b class="no-i18n">${lowList.map(a=>`${a.machineNo||a.machine}(${(a.qty||0).toLocaleString('en-IN')})`).slice(0,3).join(', ')}</b></div>`);
+                let lotWarn = lots.filter(l => l && l.status !== 'Completed').map(l => { let s = calculateLotAnalytics(l); return (s.isLate || s.overallPct >= 90 || s.overParts.length || s.nearParts.length) ? `${l.lotNo}(${s.overallPct}%)` : ''; }).filter(Boolean);
+                if (lotWarn.length) alerts.push(`<div onclick="openView('v_lots')" class="cursor-pointer bg-amber-50 border-2 border-amber-400 text-amber-950 px-3 py-2 rounded-xl text-xs font-bold">📦 Lot Alert: <b class="no-i18n">${lotWarn.slice(0,3).join(' • ')}</b></div>`);
+                strip.innerHTML = alerts.join('');
+                strip.classList.toggle('hidden', alerts.length === 0);
+            }
+
             let pApp = pendingEntries.length;
             ['tile_app_badge', 'bnav_app_badge'].forEach(id => { let el = document.getElementById(id); if (el) { el.innerText = pApp; el.classList.toggle('hidden', pApp === 0); } });
 
             let allDayIds = new Set(attendance.filter(a => a && a.date === dStr).map(a => a.workerId));
             let pendW = actW.filter(w => !allDayIds.has(w.id));
-            let pb = document.getElementById('tile_pend_badge');
-            if (pb) { pb.innerText = pendW.length + ' Baki'; pb.classList.toggle('hidden', pendW.length === 0); }
+            let pb = document.getElementById('tile_pend_badge'); if (pb) { pb.innerText = pendW.length + ' Baki'; pb.classList.toggle('hidden', pendW.length === 0); }
 
             let stopC = maintenanceLogs.filter(m => m && m.status === 'Stopped').length;
-            let sb = document.getElementById('tile_stop_badge');
-            if (sb) { sb.innerText = stopC + ' Band'; sb.classList.toggle('hidden', stopC === 0); }
+            let sb = document.getElementById('tile_stop_badge'); if (sb) { sb.innerText = stopC + ' Band'; sb.classList.toggle('hidden', stopC === 0); }
 
             let doneMcCount = machineNumbers.filter(mn => getMachineDayEntries(mn.no, dStr, sh).length > 0).length;
-            let mcb = document.getElementById('tile_mc_badge');
-            if (mcb) mcb.innerText = `${doneMcCount}/${machineNumbers.length}`;
+            let mcb = document.getElementById('tile_mc_badge'); if (mcb) mcb.innerText = `${doneMcCount}/${machineNumbers.length}`;
+            let ltb = document.getElementById('tile_lot_badge'); if (ltb) ltb.innerText = `${lots.filter(l => l && l.status !== 'Completed').length} Run`;
 
+            if (currentView === 'v_lots') renderLotDashboard();
             if (currentView === 'v_approvals') renderApprovals();
             if (currentView === 'v_machines') renderMachineGrid();
             if (currentView === 'v_haziri') renderPendingRollCall();
@@ -1115,11 +1455,8 @@
                 return `<div class="bg-white p-4 rounded-2xl shadow-sm border-2 border-amber-300">
                     ${photo}
                     <div class="flex justify-between items-start gap-2">
-                        <div class="no-i18n">
-                            <div class="font-black text-base text-slate-800">${w ? getWorkerLabel(w) : 'Unknown'}</div>
-                            <div class="text-xs text-slate-500 font-semibold">${p.date} • ${p.shift} Shift ${p.submittedAt ? '• ' + p.submittedAt : ''}</div>
-                        </div>
-                        <span class="no-i18n bg-teal-600 text-white px-2.5 py-1 rounded-lg text-xs font-black">${p.machineNo || '-'}</span>
+                        <div class="no-i18n"><div class="font-black text-base text-slate-800">${w ? getWorkerLabel(w) : 'Unknown'}</div><div class="text-xs text-slate-500 font-semibold">${p.date} • ${p.shift} Shift ${p.submittedAt ? '• ' + p.submittedAt : ''}</div></div>
+                        <span class="no-i18n bg-teal-600 text-white px-2.5 py-1 rounded-lg text-xs font-black">${p.machineNo || '-'}${p.runningHeads ? ` (${p.runningHeads}H)` : ''}</span>
                     </div>
                     <div class="mt-2 bg-slate-50 p-2.5 rounded-xl border text-xs grid grid-cols-3 gap-2 text-center">
                         <div><div class="text-[10px] text-slate-500">Design</div><div class="no-i18n font-black text-indigo-900 truncate">${p.design || '-'}</div></div>
@@ -1140,8 +1477,9 @@
             let p = pendingEntries.find(x => x && x.id === id); if (!p) return;
             refreshSelectors();
             document.getElementById('ea_id').value = p.id; document.getElementById('ea_date').value = p.date; document.getElementById('ea_shift').value = p.shift || 'Day';
-            document.getElementById('ea_machno').value = p.machineNo || ''; document.getElementById('ea_machine').value = p.machine || '';
-            document.getElementById('ea_design').value = p.design || ''; document.getElementById('ea_qty').value = p.qty || 0; document.getElementById('ea_frame').value = p.frame || 0;
+            document.getElementById('ea_machno').value = p.machineNo || '';
+            if (document.getElementById('ea_run_heads')) document.getElementById('ea_run_heads').value = p.runningHeads || getMachineHeads(p.machineNo) || '';
+            document.getElementById('ea_machine').value = p.machine || ''; document.getElementById('ea_design').value = p.design || ''; document.getElementById('ea_qty').value = p.qty || 0; document.getElementById('ea_frame').value = p.frame || 0;
             document.getElementById('ea_note').value = p.note === '-' ? '' : p.note;
             let pw = document.getElementById('ea_photo_wrap');
             if (p.photoThumb) { document.getElementById('ea_photo_img').src = p.photoThumb; pw.classList.remove('hidden'); } else pw.classList.add('hidden');
@@ -1153,7 +1491,8 @@
         function saveAndApprovePending(e) {
             e.preventDefault();
             let id = document.getElementById('ea_id').value, pCur = pendingEntries.find(x => x && x.id === id);
-            let upd = { date: document.getElementById('ea_date').value, shift: document.getElementById('ea_shift').value, machineNo: document.getElementById('ea_machno').value, machine: document.getElementById('ea_machine').value, design: document.getElementById('ea_design').value.trim() || '-', qty: parseFloat(document.getElementById('ea_qty').value) || 0, frame: parseFloat(document.getElementById('ea_frame').value) || 0, note: document.getElementById('ea_note').value.trim() || '-' };
+            let mNo = document.getElementById('ea_machno').value;
+            let upd = { date: document.getElementById('ea_date').value, shift: document.getElementById('ea_shift').value, machineNo: mNo, runningHeads: parseFloat(document.getElementById('ea_run_heads')?.value) || getMachineHeads(mNo) || 0, machine: document.getElementById('ea_machine').value, design: document.getElementById('ea_design').value.trim() || '-', qty: parseFloat(document.getElementById('ea_qty').value) || 0, frame: parseFloat(document.getElementById('ea_frame').value) || 0, note: document.getElementById('ea_note').value.trim() || '-' };
             if (pCur && pCur.hasExtraMachine) { upd.extraMachineNo = document.getElementById('ea_ex_machno').value.trim(); upd.extraQty = parseFloat(document.getElementById('ea_ex_qty').value) || 0; upd.extraFrame = parseFloat(document.getElementById('ea_ex_frame').value) || 0; }
             closeModal('editApprovalModal');
             approvePending(id, upd);
@@ -1165,11 +1504,11 @@
                 let items = (Array.isArray(p.designItems) && p.designItems.length) ? p.designItems : [{ design: p.design, qty: p.qty, frame: p.frame }];
                 data.attendance.push({
                     id: 'A_' + Date.now(), workerId: p.workerId, date: p.date, shift: p.shift || 'Day', status: 'Full',
-                    lotNo: p.lotNo || '', mode: 'Normal', machineNo: p.machineNo, machine: p.machine, design: p.design,
-                    designItems: items, frame: p.frame, qty: p.qty, note: p.note || '-',
+                    lotNo: p.lotNo || '', mode: 'Normal', machineNo: p.machineNo, runningHeads: p.runningHeads || getMachineHeads(p.machineNo) || 0,
+                    machine: p.machine, design: p.design, designItems: items, frame: p.frame, qty: p.qty, note: p.note || '-',
                     hasExtraMachine: !!p.hasExtraMachine, extraMode: p.hasExtraMachine ? 'ExtraStitch' : '',
-                    extraMachineNo: p.extraMachineNo || '', extraMachine: p.extraMachine || '',
-                    extraDesign: p.extraDesign || '-', extraFrame: p.extraFrame || 0, extraQty: p.extraQty || 0
+                    extraMachineNo: p.extraMachineNo || '', extraRunningHeads: p.extraRunningHeads || (p.hasExtraMachine ? getMachineHeads(p.extraMachineNo) : 0),
+                    extraMachine: p.extraMachine || '', extraDesign: p.extraDesign || '-', extraFrame: p.extraFrame || 0, extraQty: p.extraQty || 0
                 });
                 data.pendingEntries = data.pendingEntries.filter(x => x && x.id !== id);
             }, '✅ Entry Approve Ho Gayi!');
@@ -1179,53 +1518,38 @@
             mutateFloorDoc(data => { data.pendingEntries = data.pendingEntries.filter(x => x && x.id !== id); }, '❌ Entry Reject Ho Gayi!');
         }
 
-        // 2. LIVE MACHINE GRID (RED=BAKI, GREEN=DONE + CLICK FOR HISTORY)
+        // 2. LIVE MACHINE GRID
         function renderMachineGrid() {
             let box = document.getElementById('mgr_machine_grid'), cntEl = document.getElementById('mgr_grid_counts');
             let dStr = getWorkDate(), sh = getWorkShift();
-            if (!machineNumbers.length) {
-                box.innerHTML = `<div class="col-span-full bg-white p-6 rounded-2xl text-center text-xs text-slate-500 border">Abhi koi Machine Number nahi hai.</div>`;
-                if (cntEl) cntEl.innerText = '0 Machines';
-                return;
-            }
+            if (!machineNumbers.length) { box.innerHTML = `<div class="col-span-full bg-white p-6 rounded-2xl text-center text-xs text-slate-500 border">Abhi koi Machine Number nahi hai.</div>`; if (cntEl) cntEl.innerText = '0 Machines'; return; }
             let doneC = 0, bakiC = 0, pendC = 0;
             box.innerHTML = machineNumbers.map(mn => {
                 let entries = getMachineDayEntries(mn.no, dStr, sh);
                 let pends = pendingEntries.filter(p => p && p.date === dStr && (sh === 'ALL' || (p.shift || 'Day') === sh) && (normMc(p.machineNo) === normMc(mn.no) || (p.hasExtraMachine && normMc(p.extraMachineNo) === normMc(mn.no))));
                 let stopLog = maintenanceLogs.find(m => m && normMc(m.machineNo) === normMc(mn.no) && m.status === 'Stopped' && (!m.date || m.date === dStr));
                 let safeNo = mn.no.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                let specLine = [mn.heads ? `${mn.heads}H` : '', mn.area ? `${mn.area}mm` : ''].filter(Boolean).join(' • ');
 
                 let cls = 'bg-red-50 hover:bg-red-100/80 border-red-400', badgeCls = 'bg-red-600 text-white', statusTxt = '🔴 Baki';
-                let bodyHtml = `<div class="text-[11px] font-semibold text-red-700 truncate">${mn.defaultType || 'Entry Baki Hai'}</div><div class="text-[10px] text-red-500 mt-1">Tap karke Entry karein</div>`;
+                let bodyHtml = `<div class="text-[11px] font-semibold text-red-700 truncate">${mn.defaultType || 'Entry Baki Hai'}</div><div class="text-[10px] text-red-500 mt-0.5">Tap karke Entry karein</div>`;
 
                 if (entries.length > 0) {
-                    doneC++;
-                    cls = 'bg-emerald-50 hover:bg-emerald-100/80 border-emerald-500';
-                    badgeCls = 'bg-emerald-600 text-white';
-                    statusTxt = `🟢 Done (${entries.length})`;
-                    let totSt = entries.reduce((s, e) => s + (e.isAlter ? 0 : e.qty), 0);
-                    let totAlt = entries.reduce((s, e) => s + (e.isAlter ? e.qty : 0), 0);
-                    let wLines = entries.map(e => {
-                        let w = workers.find(x => x && x.id === e.att.workerId);
-                        let shIcon = (e.att.shift || 'Day') === 'Night' ? '🌙' : '☀️';
-                        return `${shIcon} ${w ? w.name : 'Unknown'}${e.isExtra ? ' (Ex)' : ''}`;
-                    }).join(', ');
+                    doneC++; cls = 'bg-emerald-50 hover:bg-emerald-100/80 border-emerald-500'; badgeCls = 'bg-emerald-600 text-white'; statusTxt = `🟢 Done (${entries.length})`;
+                    let totSt = entries.reduce((s, e) => s + (e.isAlter ? 0 : e.qty), 0), totAlt = entries.reduce((s, e) => s + (e.isAlter ? e.qty : 0), 0);
+                    let wLines = entries.map(e => { let w = workers.find(x => x && x.id === e.att.workerId); return `${(e.att.shift || 'Day') === 'Night' ? '🌙' : '☀️'} ${w ? w.name : 'Unknown'}${e.isExtra ? ' (Ex)' : ''}`; }).join(', ');
                     let qtyTxt = totSt > 0 ? `${totSt.toLocaleString('en-IN')} st` : (totAlt > 0 ? `${totAlt} hr` : 'Saved');
-                    bodyHtml = `<div class="no-i18n text-[11px] font-bold text-emerald-950 truncate">${wLines}</div><div class="text-[11px] font-black text-emerald-700 mt-0.5"><span class="no-i18n">${qtyTxt}</span> <span class="font-normal text-[10px] text-emerald-600">• History ↗</span></div>`;
+                    let hasLow = entries.some(e => isLowStitchEntry(e.machineType, e.qty, e.att.status));
+                    bodyHtml = `<div class="no-i18n text-[11px] font-bold text-emerald-950 truncate">${wLines}</div><div class="text-[11px] font-black text-emerald-700 mt-0.5"><span class="no-i18n">${qtyTxt}</span> ${hasLow ? '<span class="bg-rose-600 text-white px-1 rounded text-[9px]">⚠️Low</span>' : '<span class="font-normal text-[10px] text-emerald-600">• History ↗</span>'}</div>`;
                 } else if (pends.length > 0) {
-                    pendC++;
-                    cls = 'bg-amber-50 hover:bg-amber-100/80 border-amber-400';
-                    badgeCls = 'bg-amber-500 text-white';
-                    statusTxt = '🔔 Approval';
-                    bodyHtml = `<div class="no-i18n text-[11px] font-bold text-amber-900 truncate">${(pends[0].qty || 0).toLocaleString('en-IN')} st pending</div><div class="text-[10px] text-amber-700 mt-1">Tap for Approval</div>`;
-                } else {
-                    bakiC++;
-                }
+                    pendC++; cls = 'bg-amber-50 hover:bg-amber-100/80 border-amber-400'; badgeCls = 'bg-amber-500 text-white'; statusTxt = '🔔 Approval';
+                    bodyHtml = `<div class="no-i18n text-[11px] font-bold text-amber-900 truncate">${(pends[0].qty || 0).toLocaleString('en-IN')} st pending</div><div class="text-[10px] text-amber-700 mt-0.5">Tap for Approval</div>`;
+                } else bakiC++;
 
                 let stopTag = stopLog ? `<div class="mt-1.5 text-[10px] font-bold text-rose-700 bg-rose-100 border border-rose-200 px-1.5 py-0.5 rounded truncate">🔧 Band: ${stopLog.reason}</div>` : '';
-
                 return `<button type="button" onclick="onMachineCardTap('${safeNo}')" class="${cls} border-2 p-3.5 rounded-2xl text-left shadow-sm active:scale-[0.97] transition">
-                    <div class="flex justify-between items-center gap-1 mb-1.5"><span class="no-i18n font-black text-base text-slate-900">${mn.no}</span><span class="${badgeCls} px-2 py-0.5 rounded-full text-[10px] font-black shrink-0">${statusTxt}</span></div>
+                    <div class="flex justify-between items-center gap-1 mb-0.5"><span class="no-i18n font-black text-base text-slate-900">${mn.no}</span><span class="${badgeCls} px-2 py-0.5 rounded-full text-[10px] font-black shrink-0">${statusTxt}</span></div>
+                    ${specLine ? `<div class="no-i18n text-[10px] font-bold text-slate-500 mb-1">${specLine}</div>` : ''}
                     ${bodyHtml}${stopTag}
                 </button>`;
             }).join('');
@@ -1234,8 +1558,7 @@
 
         function onMachineCardTap(machNo) {
             let dStr = getWorkDate(), sh = getWorkShift();
-            let entries = getMachineDayEntries(machNo, dStr, sh);
-            if (entries.length > 0) { openMachineHistoryModal(machNo, dStr, sh); return; }
+            if (getMachineDayEntries(machNo, dStr, sh).length > 0) { openMachineHistoryModal(machNo, dStr, sh); return; }
             let pend = pendingEntries.find(p => p && p.date === dStr && (sh === 'ALL' || (p.shift || 'Day') === sh) && (normMc(p.machineNo) === normMc(machNo) || (p.hasExtraMachine && normMc(p.extraMachineNo) === normMc(machNo))));
             if (pend) { openView('v_approvals'); return; }
             let defW = getActiveWorkers().find(w => normMc(w.defaultMachineNo) === normMc(machNo));
@@ -1243,48 +1566,23 @@
         }
 
         function openMachineHistoryModal(machNo, dStr, sh) {
-            let entries = getMachineDayEntries(machNo, dStr, sh);
-            let safeNo = machNo.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-            let totSt = entries.reduce((s, e) => s + (e.isAlter ? 0 : e.qty), 0);
-            let totAlt = entries.reduce((s, e) => s + (e.isAlter ? e.qty : 0), 0);
-            let totFr = entries.reduce((s, e) => s + (e.frame || 0), 0);
-
+            let entries = getMachineDayEntries(machNo, dStr, sh), safeNo = machNo.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            let totSt = entries.reduce((s, e) => s + (e.isAlter ? 0 : e.qty), 0), totAlt = entries.reduce((s, e) => s + (e.isAlter ? e.qty : 0), 0), totFr = entries.reduce((s, e) => s + (e.frame || 0), 0);
             document.getElementById('mh_title').innerText = `🏭 Machine ${machNo} — ${dStr}`;
             document.getElementById('mh_sub').innerText = `${sh === 'ALL' ? 'Day + Night' : sh + ' Shift'} • Total Entries: ${entries.length}`;
-
             let cardsHtml = entries.map(e => {
-                let a = e.att, w = workers.find(x => x && x.id === a.workerId);
-                let wName = w ? getWorkerLabel(w) : 'Unknown Worker';
+                let a = e.att, w = workers.find(x => x && x.id === a.workerId), wName = w ? getWorkerLabel(w) : 'Unknown Worker';
                 let shBadge = (a.shift || 'Day') === 'Night' ? '<span class="bg-indigo-900 text-yellow-300 px-2 py-0.5 rounded text-[10px] font-bold">🌙 Night</span>' : '<span class="bg-amber-100 text-amber-900 px-2 py-0.5 rounded text-[10px] font-bold">☀️ Day</span>';
-                let exTag = e.isExtra ? '<span class="bg-amber-200 text-amber-950 px-2 py-0.5 rounded text-[10px] font-bold">Extra M/C</span>' : '';
-                let qtyLbl = `${e.qty.toLocaleString('en-IN')} ${e.isAlter ? 'Hrs' : 'Stitches'}`;
+                let lowTag = isLowStitchEntry(e.machineType, e.qty, a.status) ? '<span class="bg-rose-600 text-white px-2 py-0.5 rounded text-[10px] font-black">⚠️ Low</span>' : '';
                 return `<div class="bg-white p-3.5 rounded-xl border-2 border-emerald-200 shadow-sm space-y-2">
-                    <div class="flex justify-between items-start gap-2">
-                        <div class="no-i18n font-black text-sm text-indigo-950">${wName}</div>
-                        <div class="flex gap-1">${shBadge}<span class="px-2 py-0.5 rounded text-[10px] font-bold ${a.status==='Absent'?'bg-red-100 text-red-700':(a.status==='Half'?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800')}">${a.status||'Full'}</span>${exTag}</div>
-                    </div>
-                    <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2 rounded-lg border text-center">
-                        <div><div class="text-[10px] text-slate-500">Design</div><div class="no-i18n font-bold text-indigo-900 truncate">${e.design}</div></div>
-                        <div><div class="text-[10px] text-slate-500">Production</div><div class="no-i18n font-black text-emerald-700">${qtyLbl}</div></div>
-                        <div><div class="text-[10px] text-slate-500">Frame</div><div class="no-i18n font-black text-slate-800">${e.frame || 0}</div></div>
-                    </div>
+                    <div class="flex flex-wrap justify-between items-start gap-2"><div class="no-i18n font-black text-sm text-indigo-950">${wName}</div><div class="flex flex-wrap gap-1">${shBadge}<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">${a.status||'Full'}</span>${e.runHeads?`<span class="no-i18n bg-purple-100 text-purple-900 px-2 py-0.5 rounded text-[10px] font-bold">${e.runHeads}H</span>`:''}${lowTag}</div></div>
+                    <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2 rounded-lg border text-center"><div><div class="text-[10px] text-slate-500">Design</div><div class="no-i18n font-bold text-indigo-900 truncate">${e.design}</div></div><div><div class="text-[10px] text-slate-500">Production</div><div class="no-i18n font-black text-emerald-700">${e.qty.toLocaleString('en-IN')} ${e.isAlter?'Hrs':'St'}</div></div><div><div class="text-[10px] text-slate-500">Frame</div><div class="no-i18n font-black text-slate-800">${e.frame||0}</div></div></div>
                     ${a.lotNo ? `<div class="no-i18n text-[11px] font-bold text-purple-800">Lot: ${a.lotNo}</div>` : ''}
                     ${a.note && a.note !== '-' ? `<div class="no-i18n bg-red-50 border border-red-200 text-red-700 px-2.5 py-1.5 rounded-lg font-bold">📝 Note: ${a.note}</div>` : ''}
                 </div>`;
             }).join('');
-
-            document.getElementById('mh_body').innerHTML = `
-                <div class="grid grid-cols-3 gap-2 text-center">
-                    <div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Entries</div><div class="no-i18n font-black text-base text-indigo-900">${entries.length}</div></div>
-                    <div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Stitches</div><div class="no-i18n font-black text-base text-teal-800">${totSt.toLocaleString('en-IN')}${totAlt>0?` (+${totAlt}h)`:''}</div></div>
-                    <div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Frames</div><div class="no-i18n font-black text-base text-sky-800">${totFr}</div></div>
-                </div>
-                ${cardsHtml}`;
-
-            document.getElementById('mh_footer').innerHTML = `
-                <button type="button" onclick="closeModal('machineHistModal'); let dw=getActiveWorkers().find(w=>normMc(w.defaultMachineNo)===normMc('${safeNo}')); openQuickEntryModal(dw?dw.id:'', '${safeNo}');" class="bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-2 rounded-lg text-xs font-black">+ Is Machine Par Nayi Entry</button>
-                <button type="button" onclick="closeModal('machineHistModal')" class="bg-slate-200 text-slate-800 px-4 py-2 rounded-lg text-xs font-bold">Band Karein</button>`;
-
+            document.getElementById('mh_body').innerHTML = `<div class="grid grid-cols-3 gap-2 text-center"><div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Entries</div><div class="no-i18n font-black text-base text-indigo-900">${entries.length}</div></div><div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Stitches</div><div class="no-i18n font-black text-base text-teal-800">${totSt.toLocaleString('en-IN')}${totAlt>0?` (+${totAlt}h)`:''}</div></div><div class="bg-white p-2.5 rounded-xl border"><div class="text-[10px] text-slate-500 font-bold">Frames</div><div class="no-i18n font-black text-base text-sky-800">${totFr}</div></div></div>${cardsHtml}`;
+            document.getElementById('mh_footer').innerHTML = `<button type="button" onclick="closeModal('machineHistModal'); let dw=getActiveWorkers().find(w=>normMc(w.defaultMachineNo)===normMc('${safeNo}')); openQuickEntryModal(dw?dw.id:'', '${safeNo}');" class="bg-teal-600 hover:bg-teal-700 text-white px-3.5 py-2 rounded-lg text-xs font-black">+ Is Machine Par Nayi Entry</button><button type="button" onclick="closeModal('machineHistModal')" class="bg-slate-200 text-slate-800 px-4 py-2 rounded-lg text-xs font-bold">Band Karein</button>`;
             document.getElementById('machineHistModal').classList.add('active');
         }
 
@@ -1292,77 +1590,49 @@
         function renderPendingRollCall() {
             let box = document.getElementById('mgr_pending_rollcall'), dStr = getWorkDate(), actW = getActiveWorkers();
             if (!actW.length) { box.innerHTML = `<div class="bg-white p-6 rounded-2xl text-center text-xs text-slate-500 border">Abhi koi Active Worker nahi mila.</div>`; return; }
-            let doneIds = new Set(attendance.filter(a => a && a.date === dStr).map(a => a.workerId));
-            let pending = actW.filter(w => !doneIds.has(w.id));
+            let doneIds = new Set(attendance.filter(a => a && a.date === dStr).map(a => a.workerId)), pending = actW.filter(w => !doneIds.has(w.id));
             if (!pending.length) { box.innerHTML = `<div class="bg-emerald-50 border border-emerald-300 p-6 rounded-2xl text-center text-sm font-black text-emerald-800">✅ <span class="no-i18n">${dStr}</span> — Sabhi ${actW.length} Workers Complete!</div>`; return; }
-
             let fixedList = pending.filter(w => !isWorkerMachineType(w)), machList = pending.filter(w => isWorkerMachineType(w)), html = '';
-            if (fixedList.length) {
-                html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-indigo-200 space-y-2.5">
-                    <div class="font-black text-sm text-indigo-900">⚡ Fixed Staff — 1-Tap (${fixedList.length} Baki)</div>
-                    ${fixedList.map(w => `<div class="p-2.5 rounded-xl bg-slate-50 border flex flex-wrap justify-between items-center gap-2">
-                        <div class="no-i18n"><span class="font-bold text-sm text-slate-800">${getWorkerLabel(w)}</span> <span class="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">${w.type || 'Staff'}</span></div>
-                        <div class="flex gap-1.5">
-                            <button type="button" onclick="quickFixedSave('${w.id}','Full')" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">✅ Full</button>
-                            <button type="button" onclick="quickFixedSave('${w.id}','Half')" class="bg-amber-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold">🌗 Half</button>
-                            <button type="button" onclick="quickFixedSave('${w.id}','Absent')" class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">❌ Absent</button>
-                        </div>
-                    </div>`).join('')}
-                </div>`;
-            }
-            if (machList.length) {
-                html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-teal-200 space-y-2">
-                    <div class="font-black text-sm text-teal-900">🧵 Machine / Alter Workers (${machList.length} Baki)</div>
-                    <div class="flex flex-wrap gap-2">${machList.map(w => `<button type="button" onclick="openQuickEntryModal('${w.id}','${(w.defaultMachineNo||'').replace(/'/g,"\\'")}')" class="no-i18n bg-teal-50 hover:bg-teal-600 hover:text-white border border-teal-300 px-3 py-2 rounded-xl text-xs font-bold transition">${getWorkerLabel(w)}${w.defaultMachineNo ? ' ('+w.defaultMachineNo+')' : ''}</button>`).join('')}</div>
-                </div>`;
-            }
+            if (fixedList.length) html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-indigo-200 space-y-2.5"><div class="font-black text-sm text-indigo-900">⚡ Fixed Staff — 1-Tap (${fixedList.length} Baki)</div>${fixedList.map(w => `<div class="p-2.5 rounded-xl bg-slate-50 border flex flex-wrap justify-between items-center gap-2"><div class="no-i18n"><span class="font-bold text-sm text-slate-800">${getWorkerLabel(w)}</span> <span class="text-[10px] bg-sky-100 text-sky-800 px-1.5 py-0.5 rounded font-bold">${w.type || 'Staff'}</span></div><div class="flex gap-1.5"><button type="button" onclick="quickFixedSave('${w.id}','Full')" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">✅ Full</button><button type="button" onclick="quickFixedSave('${w.id}','Half')" class="bg-amber-500 text-white px-3 py-1.5 rounded-lg text-xs font-bold">🌗 Half</button><button type="button" onclick="quickFixedSave('${w.id}','Absent')" class="bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold">❌ Absent</button></div></div>`).join('')}</div>`;
+            if (machList.length) html += `<div class="bg-white p-4 rounded-2xl shadow-sm border border-teal-200 space-y-2"><div class="font-black text-sm text-teal-900">🧵 Machine / Alter Workers (${machList.length} Baki)</div><div class="flex flex-wrap gap-2">${machList.map(w => `<button type="button" onclick="openQuickEntryModal('${w.id}','${(w.defaultMachineNo||'').replace(/'/g,"\\'")}')" class="no-i18n bg-teal-50 hover:bg-teal-600 hover:text-white border border-teal-300 px-3 py-2 rounded-xl text-xs font-bold transition">${getWorkerLabel(w)}${w.defaultMachineNo ? ' ('+w.defaultMachineNo+')' : ''}</button>`).join('')}</div></div>`;
             box.innerHTML = html;
         }
         function quickFixedSave(wId, status) {
             let note = '-';
-            if (status === 'Half' || status === 'Absent') {
-                let r = prompt(`${status} ka karan likhein (e.g. Bimar, Gaon Gaya, Urgent Kaam):`, 'Bimar');
-                if (r === null || !r.trim()) return;
-                note = r.trim();
-            }
-            let dStr = getWorkDate(), sh = getWorkShift();
-            if (sh !== 'Day' && sh !== 'Night') sh = getAutoShift();
+            if (status === 'Half' || status === 'Absent') { let r = prompt(`${status} ka karan likhein:`, 'Bimar'); if (r === null || !r.trim()) return; note = r.trim(); }
+            let dStr = getWorkDate(), sh = getWorkShift(); if (sh !== 'Day' && sh !== 'Night') sh = getAutoShift();
             mutateFloorDoc(data => {
                 if (data.attendance.some(a => a && a.workerId === wId && a.date === dStr && (a.shift || 'Day') === sh)) return;
-                data.attendance.push({ id: 'A_' + Date.now(), workerId: wId, date: dStr, shift: sh, status, lotNo: '', mode: 'Normal', machineNo: '', machine: 'NONE', design: '-', designItems: [], frame: 0, qty: 0, note, hasExtraMachine: false });
+                data.attendance.push({ id: 'A_' + Date.now(), workerId: wId, date: dStr, shift: sh, status, lotNo: '', mode: 'Normal', machineNo: '', runningHeads: 0, machine: 'NONE', design: '-', designItems: [], frame: 0, qty: 0, note, hasExtraMachine: false });
             }, `✅ ${status} Haziri Saved!`);
         }
 
         // 4. QUICK ENTRY MODAL
         function openQuickEntryModal(wId = '', machNo = '') {
             refreshSelectors();
-            let curSh = getWorkShift();
-            let useSh = (curSh === 'Day' || curSh === 'Night') ? curSh : getAutoShift();
-            document.getElementById('qe_shift').value = useSh;
-            document.getElementById('qe_sub').innerText = `${getWorkDate()} • ${useSh} Shift`;
+            let curSh = getWorkShift(), useSh = (curSh === 'Day' || curSh === 'Night') ? curSh : getAutoShift();
+            document.getElementById('qe_shift').value = useSh; document.getElementById('qe_sub').innerText = `${getWorkDate()} • ${useSh} Shift`;
             document.getElementById('qe_status').value = 'Full'; document.getElementById('qe_design').value = ''; document.getElementById('qe_frame').value = ''; document.getElementById('qe_qty').value = ''; document.getElementById('qe_note').value = '';
             document.getElementById('qe_shared').checked = false; document.getElementById('qe_w2_wrap').classList.add('hidden'); document.getElementById('qe_typo_warn').classList.add('hidden');
             if (wId && Array.from(document.getElementById('qe_worker').options).some(o => o.value === wId)) document.getElementById('qe_worker').value = wId;
             onQeWorkerChange();
             if (machNo && Array.from(document.getElementById('qe_machno').options).some(o => o.value === machNo)) {
-                document.getElementById('qe_machno').value = machNo; autoSelectMachineType('qe_machno', 'qe_machine');
-            }
+                document.getElementById('qe_machno').value = machNo; autoSelectMachineType('qe_machno', 'qe_machine', 'qe_run_heads');
+            } else autoSelectMachineType('qe_machno', 'qe_machine', 'qe_run_heads');
             document.getElementById('quickEntryModal').classList.add('active');
         }
         function onQeWorkerChange() {
             let wId = document.getElementById('qe_worker').value, w = workers.find(x => x && x.id === wId);
             document.getElementById('qe_mach_section').classList.toggle('hidden', !isWorkerMachineType(w));
-            applyWorkerDefaultMachine(wId, 'qe_machno', 'qe_machine');
+            applyWorkerDefaultMachine(wId, 'qe_machno', 'qe_machine', 'qe_run_heads');
             let dStr = getWorkDate(), sh = document.getElementById('qe_shift')?.value || getAutoShift();
             document.getElementById('qe_sub').innerText = `${dStr} • ${sh} Shift`;
             let dup = attendance.some(a => a && a.workerId === wId && a.date === dStr && (a.shift || 'Day') === sh);
             let dw = document.getElementById('qe_dup_warn');
             if (dup) { dw.innerText = `⚠️ Alert: Is worker ki ${dStr} (${sh}) ki Haziri pehle se save hai!`; dw.classList.remove('hidden'); } else dw.classList.add('hidden');
         }
-        function onQeStatusChange() {
-            let st = document.getElementById('qe_status').value, w = workers.find(x => x && x.id === document.getElementById('qe_worker').value);
-            document.getElementById('qe_mach_section').classList.toggle('hidden', st === 'Absent' || !isWorkerMachineType(w));
-        }
+        function onQeStatusChange() { let st = document.getElementById('qe_status').value, w = workers.find(x => x && x.id === document.getElementById('qe_worker').value); document.getElementById('qe_mach_section').classList.toggle('hidden', st === 'Absent' || !isWorkerMachineType(w)); }
+        function onQeLotSelect(lotNo) { let l = lots.find(x => x && x.lotNo === lotNo); if (l && document.getElementById('qe_design') && !document.getElementById('qe_design').value) document.getElementById('qe_design').value = l.designNo; }
         function repeatLastDesignForMachine() {
             let mNo = document.getElementById('qe_machno').value;
             let last = attendance.filter(a => a && normMc(a.machineNo) === normMc(mNo) && a.design && a.design !== '-').sort((a, b) => new Date(b.date) - new Date(a.date))[0];
@@ -1380,16 +1650,13 @@
             if (!note) note = '-';
             let wObj = workers.find(x => x && x.id === w1), pMode = getWorkerProdMode(wObj), isM = (pMode === 'true' || pMode === 'optional') && st !== 'Absent';
             let isShared = isM && document.getElementById('qe_shared').checked, modeId = isShared ? 'Shared50' : 'Normal';
-            let mNo = isM ? (document.getElementById('qe_machno').value || '') : '', mach = isM ? (document.getElementById('qe_machine').value || 'NONE') : 'NONE';
+            let mNo = isM ? (document.getElementById('qe_machno').value || '') : '', runH = isM ? (parseFloat(document.getElementById('qe_run_heads')?.value) || getMachineHeads(mNo) || 0) : 0, mach = isM ? (document.getElementById('qe_machine').value || 'NONE') : 'NONE';
             let des = isM ? ((document.getElementById('qe_design').value || '').trim() || '-') : '-';
-            let qty = isM ? (parseFloat(document.getElementById('qe_qty').value) || 0) : 0, fr = isM ? (parseFloat(document.getElementById('qe_frame').value) || 0) : 0;
-            let lotNo = isM ? (document.getElementById('qe_lot').value || '') : '';
+            let qty = isM ? (parseFloat(document.getElementById('qe_qty').value) || 0) : 0, fr = isM ? (parseFloat(document.getElementById('qe_frame').value) || 0) : 0, lotNo = isM ? (document.getElementById('qe_lot').value || '') : '';
             if (isM && pMode !== 'optional' && qty <= 0) { alert('Stitches / Hours dalein!'); return; }
-            if (isM && !isAlterMachine(mach) && qty > 0 && (qty < 50000 || qty > 600000)) {
-                if (!confirm(`⚠️ Stitches ${qty.toLocaleString('en-IN')} sahi hain? Confirm karein.`)) return;
-            }
+            if (isM && !isAlterMachine(mach) && qty > 0 && (qty < 50000 || qty > 600000)) { if (!confirm(`⚠️ Stitches ${qty.toLocaleString('en-IN')} sahi hain? Confirm karein.`)) return; }
             let w2 = isShared ? document.getElementById('qe_worker2').value : '';
-            let base = { id: 'A_' + Date.now(), date: dStr, shift: sh, status: st, lotNo, mode: modeId, machineNo: mNo, machine: mach, design: des, designItems: isM ? [{ design: des, qty, frame: fr }] : [], frame: fr, qty, note, hasExtraMachine: false };
+            let base = { id: 'A_' + Date.now(), date: dStr, shift: sh, status: st, lotNo, mode: modeId, machineNo: mNo, runningHeads: runH, machine: mach, design: des, designItems: isM ? [{ design: des, qty, frame: fr }] : [], frame: fr, qty, note, hasExtraMachine: false };
             closeModal('quickEntryModal');
             mutateFloorDoc(data => {
                 if (isShared && w2 && w2 !== w1) data.attendance.push({ ...base, workerId: w1 }, { ...base, id: 'A_' + (Date.now() + 1), workerId: w2 });
@@ -1408,10 +1675,7 @@
         function renderMaintList() {
             let box = document.getElementById('mgr_maint_list');
             if (!maintenanceLogs.length) { box.innerHTML = '<div class="bg-white p-5 rounded-xl text-center text-xs text-slate-400 border">No logs.</div>'; return; }
-            box.innerHTML = maintenanceLogs.slice(0, 30).map(m => `<div class="bg-white p-3.5 rounded-xl border-l-4 ${m.status==='Stopped'?'border-red-500':'border-emerald-500'} shadow-sm flex justify-between items-center gap-2 text-xs">
-                <div class="no-i18n"><span class="bg-teal-700 text-white px-2 py-0.5 rounded font-bold mr-1">${m.machineNo}</span><span class="text-slate-500 font-semibold">${m.date}</span><div class="font-bold text-slate-800 mt-1">${m.reason}</div><div class="text-[11px] text-slate-500">Time: ${m.hrs||0}h • Part/Mech: ${m.mechanic||'-'}</div></div>
-                <button type="button" onclick="toggleMaint('${m.id}')" class="px-2.5 py-1.5 rounded-lg font-bold text-white shrink-0 ${m.status==='Stopped'?'bg-red-600':'bg-emerald-600'}">${m.status==='Stopped'?'🔴 Band':'🟢 Chalu'}</button>
-            </div>`).join('');
+            box.innerHTML = maintenanceLogs.slice(0, 30).map(m => `<div class="bg-white p-3.5 rounded-xl border-l-4 ${m.status==='Stopped'?'border-red-500':'border-emerald-500'} shadow-sm flex justify-between items-center gap-2 text-xs"><div class="no-i18n"><span class="bg-teal-700 text-white px-2 py-0.5 rounded font-bold mr-1">${m.machineNo}</span><span class="text-slate-500 font-semibold">${m.date}</span><div class="font-bold text-slate-800 mt-1">${m.reason}</div><div class="text-[11px] text-slate-500">Time: ${m.hrs||0}h • Part/Mech: ${m.mechanic||'-'}</div></div><button type="button" onclick="toggleMaint('${m.id}')" class="px-2.5 py-1.5 rounded-lg font-bold text-white shrink-0 ${m.status==='Stopped'?'bg-red-600':'bg-emerald-600'}">${m.status==='Stopped'?'🔴 Band':'🟢 Chalu'}</button></div>`).join('');
         }
         function saveHandover(e) {
             e.preventDefault();
@@ -1422,11 +1686,7 @@
         function renderHandoverList() {
             let box = document.getElementById('mgr_handover_list');
             if (!handoverNotes.length) { box.innerHTML = '<div class="bg-white p-5 rounded-xl text-center text-xs text-slate-400 border">No notes.</div>'; return; }
-            box.innerHTML = handoverNotes.slice(0, 30).map(h => `<div class="no-i18n bg-white p-3.5 rounded-xl border border-sky-200 shadow-sm text-xs">
-                <div class="flex justify-between"><span class="font-black text-teal-800">${h.machineNo} <span class="bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded ml-1">${h.shift}</span></span><span class="text-slate-400">${h.date}</span></div>
-                <div class="mt-1 font-semibold">Design: <b>${h.design}</b> • Frame: <b class="text-amber-700">${h.remFrames}</b></div>
-                <div class="mt-1 text-sky-900">📌 ${h.note}</div>
-            </div>`).join('');
+            box.innerHTML = handoverNotes.slice(0, 30).map(h => `<div class="no-i18n bg-white p-3.5 rounded-xl border border-sky-200 shadow-sm text-xs"><div class="flex justify-between"><span class="font-black text-teal-800">${h.machineNo} <span class="bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded ml-1">${h.shift}</span></span><span class="text-slate-400">${h.date}</span></div><div class="mt-1 font-semibold">Design: <b>${h.design}</b> • Frame: <b class="text-amber-700">${h.remFrames}</b></div><div class="mt-1 text-sky-900">📌 ${h.note}</div></div>`).join('');
         }
         function renderTodayList() {
             let box = document.getElementById('mgr_today_list'), dStr = getWorkDate(), sh = getWorkShift(), q = (document.getElementById('today_search')?.value || '').toLowerCase();
@@ -1437,11 +1697,11 @@
             });
             if (!list.length) { box.innerHTML = `<div class="bg-white p-6 rounded-xl text-center text-xs text-slate-400 border"><span class="no-i18n">${dStr}</span> — No entries.</div>`; return; }
             box.innerHTML = list.map(a => {
-                let w = workers.find(x => x && x.id === a.workerId), isM = a.machine && a.machine !== 'NONE';
-                return `<div class="bg-white p-3 rounded-xl border shadow-sm text-xs flex justify-between items-center gap-2">
+                let w = workers.find(x => x && x.id === a.workerId), isM = a.machine && a.machine !== 'NONE', low = isLowStitchEntry(a.machine, a.qty, a.status);
+                return `<div class="${low ? 'bg-rose-50 border-rose-300' : 'bg-white'} p-3 rounded-xl border shadow-sm text-xs flex justify-between items-center gap-2">
                     <div class="no-i18n">
-                        <div class="font-black text-slate-800">${w ? getWorkerLabel(w) : 'Unknown'} <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${a.shift==='Night'?'bg-indigo-900 text-yellow-300':'bg-amber-100 text-amber-800'}">${a.shift||'Day'}</span></div>
-                        <div class="text-slate-600 mt-0.5">${!isM ? 'Fixed Staff' : `<b>${a.machineNo||'-'}</b> • ${a.design||'-'} • <b class="text-emerald-700">${(a.qty||0).toLocaleString('en-IN')}</b> (${a.frame||0} fr)`}</div>
+                        <div class="font-black text-slate-800">${w ? getWorkerLabel(w) : 'Unknown'} <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${a.shift==='Night'?'bg-indigo-900 text-yellow-300':'bg-amber-100 text-amber-800'}">${a.shift||'Day'}</span> ${low ? '<span class="bg-rose-600 text-white px-1.5 py-0.5 rounded text-[9px]">⚠️ Low</span>' : ''}</div>
+                        <div class="text-slate-600 mt-0.5">${!isM ? 'Fixed Staff' : `<b>${a.machineNo||'-'}</b>${a.runningHeads?` (${a.runningHeads}H)`:''} • ${a.design||'-'} • <b class="text-emerald-700">${(a.qty||0).toLocaleString('en-IN')}</b> (${a.frame||0} fr)`}</div>
                         ${a.note && a.note !== '-' ? `<div class="text-red-600 font-bold mt-0.5">📝 ${a.note}</div>` : ''}
                     </div>
                     <span class="px-2 py-1 rounded-lg font-black shrink-0 ${a.status==='Absent'?'bg-red-100 text-red-700':(a.status==='Half'?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800')}">${a.status}</span>
@@ -1472,7 +1732,8 @@
             }
             refreshSelectors();
             let firstW = document.getElementById('we_worker')?.value;
-            if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine');
+            if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine', 'we_run_heads');
+            else autoSelectMachineType('we_machno', 'we_machine', 'we_run_heads');
             checkWorkerDupWarning();
         }
         function addWeDesignRow(d = '', f = '', q = '') {
@@ -1492,16 +1753,12 @@
         function openWorkerEntryMode() {
             document.getElementById('manager_app_shell').classList.add('hidden');
             document.getElementById('worker_entry_screen').classList.remove('hidden');
-            document.getElementById('we_date').valueAsDate = new Date();
-            document.getElementById('we_shift').value = getAutoShift();
-            document.getElementById('we_photo_thumb').value = '';
-            document.getElementById('we_photo_preview').classList.add('hidden');
-            resetWeDesignRows();
-            refreshSelectors();
+            document.getElementById('we_date').valueAsDate = new Date(); document.getElementById('we_shift').value = getAutoShift();
+            document.getElementById('we_photo_thumb').value = ''; document.getElementById('we_photo_preview').classList.add('hidden');
+            resetWeDesignRows(); refreshSelectors();
             let firstW = document.getElementById('we_worker')?.value;
-            if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine');
-            checkWorkerDupWarning();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (firstW) applyWorkerDefaultMachine(firstW, 'we_machno', 'we_machine', 'we_run_heads');
+            checkWorkerDupWarning(); window.scrollTo({ top: 0, behavior: 'smooth' });
         }
         function closeWorkerEntryMode() {
             if (!isManagerLoggedIn) return;
@@ -1525,25 +1782,25 @@
                 };
                 img.src = ev.target.result;
             };
-            fr.readAsDataURL(file);
-            e.target.value = '';
+            fr.readAsDataURL(file); e.target.value = '';
         }
         async function submitWorkerPendingEntry(e) {
             e.preventDefault();
             let wId = document.getElementById('we_worker').value, date = document.getElementById('we_date').value, shift = document.getElementById('we_shift').value, qty = parseFloat(document.getElementById('we_qty').value) || 0;
             if (!wId || qty <= 0) { alert('Worker aur Stitches sahi dalein!'); return; }
-            let btn = document.getElementById('we_submit_btn');
-            if (btn) btn.disabled = true;
+            let btn = document.getElementById('we_submit_btn'); if (btn) btn.disabled = true;
             let items = [];
             document.querySelectorAll('#we_design_rows .we-des-row').forEach(r => { let dn = r.querySelector('.wed-name').value.trim(), fr = parseFloat(r.querySelector('.wed-frame').value)||0, q = parseFloat(r.querySelector('.wed-qty').value)||0; if (dn||fr||q) items.push({ design: dn||'-', frame: fr, qty: q }); });
             let totFr = items.reduce((s, i) => s + i.frame, 0), desStr = items.map(i => i.design).filter(x => x !== '-').join(', ') || '-';
-            let hasEx = document.getElementById('we_has_extra').checked, exQty = hasEx ? (parseFloat(document.getElementById('we_ex_qty').value)||0) : 0;
+            let mNo = document.getElementById('we_machno').value || '', runH = parseFloat(document.getElementById('we_run_heads')?.value) || getMachineHeads(mNo) || 0;
+            let hasEx = document.getElementById('we_has_extra').checked, exMNo = hasEx ? document.getElementById('we_ex_machno').value : '';
+            let exRunH = hasEx ? (parseFloat(document.getElementById('we_ex_run_heads')?.value) || getMachineHeads(exMNo) || 0) : 0;
             let entry = {
                 id: 'P_' + Date.now(), date, shift, workerId: wId, lotNo: document.getElementById('we_lot_sel').value || '',
-                machineNo: document.getElementById('we_machno').value || '', machine: document.getElementById('we_machine').value || '',
+                machineNo: mNo, runningHeads: runH, machine: document.getElementById('we_machine').value || '',
                 design: desStr, designItems: items, qty, frame: totFr, photoThumb: document.getElementById('we_photo_thumb').value || '',
-                hasExtraMachine: hasEx, extraMachineNo: hasEx ? document.getElementById('we_ex_machno').value : '', extraMachine: hasEx ? document.getElementById('we_ex_machine').value : '',
-                extraDesign: hasEx ? (document.getElementById('we_ex_design').value.trim() || '-') : '-', extraFrame: hasEx ? (parseFloat(document.getElementById('we_ex_frame').value)||0) : 0, extraQty: exQty,
+                hasExtraMachine: hasEx, extraMachineNo: exMNo, extraRunningHeads: exRunH, extraMachine: hasEx ? document.getElementById('we_ex_machine').value : '',
+                extraDesign: hasEx ? (document.getElementById('we_ex_design').value.trim() || '-') : '-', extraFrame: hasEx ? (parseFloat(document.getElementById('we_ex_frame').value)||0) : 0, extraQty: hasEx ? (parseFloat(document.getElementById('we_ex_qty').value)||0) : 0,
                 note: (document.getElementById('we_note').value || '').trim() || '-',
                 submittedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
             };
@@ -1559,8 +1816,7 @@
                 document.getElementById('we_photo_thumb').value = ''; document.getElementById('we_photo_preview').classList.add('hidden');
                 document.getElementById('we_has_extra').checked = false; document.getElementById('we_extra_box').classList.add('hidden');
                 document.getElementById('we_ex_qty').value = ''; document.getElementById('we_ex_frame').value = ''; document.getElementById('we_ex_design').value = '';
-                resetWeDesignRows();
-                checkWorkerDupWarning();
+                resetWeDesignRows(); checkWorkerDupWarning();
             }
         }
 
@@ -1568,6 +1824,8 @@
 
         document.getElementById('work_date').valueAsDate = new Date();
         document.getElementById('work_shift').value = 'ALL';
+        document.getElementById('lot_start_date').valueAsDate = new Date();
+        applyLotPartsPreset();
         initOutsideWorkerForm();
         applyAppLanguage(document.body);
         if ('serviceWorker' in navigator) {
